@@ -1,0 +1,17 @@
+{% extends 'core/base.html' %}
+{% block title %}— Verify OTP{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:center;min-height:70vh;padding:40px;">
+  <div class="card" style="width:400px;text-align:center;">
+    <h2 style="margin:0 0 6px;font-size:25px;">Verify your email</h2>
+    <p style="color:var(--muted);font-size:13.5px;margin-bottom:22px;">Enter the 6-digit code to activate your account.
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="field" style="text-align:left;">{{ form.otp_code.label_tag }}{{ form.otp_code }}</div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Verify &amp; complete registration</button>
+    </form>
+    {% if form.errors %}<p style="color:var(--alert);font-size:13px;margin-top:12px;">{{ form.errors }}</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

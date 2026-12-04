@@ -1,0 +1,210 @@
+{% extends 'core/base.html' %}
+{% block title %}— Coordinator Dashboard{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="stat-row">
+    <div class="stat-card"><div class="num alert">{{ active_count }}</div><div class="lbl">Active disasters</div></div>
+    <div class="stat-card"><div class="num" style="color:#10B981;">{{ resolved_count }}</div><div class="lbl">Resolved disasters</div></div>
+    <div class="stat-card"><div class="num">{{ pending_tasks }}</div><div class="lbl">Pending tasks</div></div>
+    <div class="stat-card"><div class="num">{{ available_volunteers }}</div><div class="lbl">Volunteers available</div></div>
+    <div class="stat-card"><div class="num">{{ coordinator.area_assigned }}</div><div class="lbl">Your area</div></div>
+  </div>
+
+  <!-- Incident Operations Radar Map -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin:24px 0 12px;flex-wrap:wrap;gap:10px;">
+    <div class="section-title" style="margin:0;">Jurisdiction Incident Radar</div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+      <button type="button" class="rg-quick-chip" id="filterAll" style="background:#1F2937;color:#fff;font-weight:600;">All Incidents</button>
+      <button type="button" class="rg-quick-chip" id="filterActive">🚨 Active ({{ active_count }})</button>
+      <button type="button" class="rg-quick-chip" id="filterResolved">✔ Resolved ({{ resolved_count }})</button>
+      <a href="{% url 'log_disaster' %}" class="btn btn-primary" style="padding:5px 12px;font-size:12px;margin-left:6px;">+ Log Disaster</a>
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px;margin-bottom:28px;">
+    <div id="radarMap" style="height:420px;border-radius:8px;border:1px solid var(--border);position:relative;"></div>
+    <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);">
+      <div id="radarMapSummary">Displaying coordinator jurisdiction incidents...</div>
+      <div style="display:flex;gap:12px;align-items:center;">
+        <span style="display:inline-flex;align-items:center;gap:4px;"><span style="color:#DC2626;">⚠️</span> Active Incident</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;"><span style="color:#10B981;">✔</span> Resolved</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+    <span class="section-title">Your incidents</span>
+  </div>
+
+  <div class="table-wrap">
+    <div class="row head" style="grid-template-columns:1.5fr 0.7fr 0.8fr 0.8fr 1.2fr;">
+      <span>Disaster</span><span>Severity</span><span>Status</span><span>Reported</span><span>Actions</span>
+    </div>
+    {% for d in disasters %}
+    <div class="row" style="grid-template-columns:1.5fr 0.7fr 0.8fr 0.8fr 1.2fr;">
+      <div>
+        <a href="{% url 'incident_detail' d.id %}" style="font-weight:600;color:inherit;text-decoration:none;">
+          {{ d.get_disaster_type_display }}
+        </a>
+        <div style="font-size:12px;color:var(--muted);">{{ d.description|truncatechars:32 }}</div>
+      </div>
+      <div>
+        <span class="badge {% if d.severity == 'high' %}badge-alert{% else %}badge-muted{% endif %}">{{ d.get_severity_display }}</span>
+      </div>
+      <div>
+        <span class="badge {% if d.status == 'active' %}badge-primary{% else %}badge-success{% endif %}">
+          {% if d.status == 'active' %}● Active{% else %}✔ Resolved{% endif %}
+        </span>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);">{{ d.created_at|date:"d M Y" }}</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <a href="{% url 'incident_detail' d.id %}" class="btn btn-outline" style="padding:4px 10px;font-size:12px;">View</a>
+        {% if d.status == 'active' %}
+        <form method="post" action="{% url 'resolve_disaster' d.id %}" style="margin:0;" onsubmit="return confirm('Are you sure you want to mark this disaster as resolved?');">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'coordinator_dashboard' %}">
+          <button type="submit" class="btn btn-success" style="padding:4px 12px;font-size:12px;cursor:pointer;">
+            ✔ Resolve
+          </button>
+        </form>
+        {% else %}
+        <span style="font-size:11.5px;color:var(--muted);white-space:nowrap;">Resolved {{ d.resolved_at|date:"d M" }}</span>
+        {% endif %}
+      </div>
+    </div>
+    {% empty %}
+    <div class="row" style="color:var(--muted);">No disasters logged yet.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<script id="radarData" type="application/json">
+[
+  {% for d in disasters %}
+    {% if d.latitude and d.longitude %}
+    {
+      "id": {{ d.id }},
+      "type": "{{ d.get_disaster_type_display|escapejs }}",
+      "severity": "{{ d.severity|escapejs }}",
+      "status": "{{ d.status|escapejs }}",
+      "description": "{{ d.description|truncatechars:45|escapejs }}",
+      "lat": {{ d.latitude }},
+      "lng": {{ d.longitude }},
+      "accepted": {{ d.accepted_count }},
+      "required": {{ d.required_volunteers }},
+      "url": "{% url 'incident_detail' d.id %}"
+    }{% if not forloop.last %},{% endif %}
+    {% endif %}
+  {% endfor %}
+]
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/static/core/js/rescuegrid_maps.js?v=5.0"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const rawData = document.getElementById('radarData').textContent;
+    let disasters = [];
+    try {
+      disasters = JSON.parse(rawData);
+    } catch(e) {
+      console.error('Invalid radar JSON', e);
+    }
+
+    const map = RescueGridMap.initMap('radarMap', {
+      center: RescueGridMap.KERALA_CENTER,
+      zoom: 8
+    });
+
+    let currentFilter = 'all';
+    let markersLayer = L.layerGroup().addTo(map);
+
+    function renderMarkers() {
+      markersLayer.clearLayers();
+      const bounds = L.latLngBounds();
+      let shownCount = 0;
+
+      disasters.forEach(d => {
+        if (currentFilter === 'active' && d.status !== 'active') return;
+        if (currentFilter === 'resolved' && d.status !== 'resolved') return;
+
+        shownCount++;
+        bounds.extend([d.lat, d.lng]);
+
+        const pinType = d.status === 'resolved' ? 'resolved' : 'disaster';
+        const marker = L.marker([d.lat, d.lng], {
+          icon: RescueGridMap.createPinIcon(pinType, { severity: d.severity })
+        });
+
+        const statusBadge = d.status === 'active'
+          ? `<span class="badge badge-alert" style="font-size:10px;">● ACTIVE</span>`
+          : `<span class="badge badge-success" style="font-size:10px;">✔ RESOLVED</span>`;
+
+        RescueGridMap.reverseGeocode(d.lat, d.lng, function(place) {
+          marker.bindPopup(`
+            <div style="min-width:200px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <b style="font-size:13px;color:#111827;">${d.type}</b>
+                ${statusBadge}
+              </div>
+              <div style="font-size:12px;color:#374151;margin-bottom:4px;">${place}</div>
+              <div style="font-size:11.5px;color:#6B7280;margin-bottom:8px;">${d.description}</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:8px;">
+                <span>Staffing: <b>${d.accepted} / ${d.required}</b></span>
+                <span class="badge badge-muted">${d.severity.toUpperCase()}</span>
+              </div>
+              <a href="${d.url}" class="btn btn-primary" style="display:block;text-align:center;padding:5px 8px;font-size:11.5px;text-decoration:none;">
+                Open Incident Operations →
+              </a>
+            </div>
+          `);
+        });
+
+        markersLayer.addLayer(marker);
+      });
+
+      document.getElementById('radarMapSummary').innerText =
+        `Showing ${shownCount} incident(s) across jurisdiction. Click any marker for tactical status.`;
+
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+      }
+    }
+
+    renderMarkers();
+
+    // Filter controls
+    const btnAll = document.getElementById('filterAll');
+    const btnActive = document.getElementById('filterActive');
+    const btnResolved = document.getElementById('filterResolved');
+
+    function setActiveBtn(btn) {
+      [btnAll, btnActive, btnResolved].forEach(b => {
+        b.style.background = '#F3F4F6';
+        b.style.color = '#374151';
+      });
+      btn.style.background = '#1F2937';
+      btn.style.color = '#fff';
+    }
+
+    btnAll.addEventListener('click', function() {
+      currentFilter = 'all';
+      setActiveBtn(this);
+      renderMarkers();
+    });
+    btnActive.addEventListener('click', function() {
+      currentFilter = 'active';
+      setActiveBtn(this);
+      renderMarkers();
+    });
+    btnResolved.addEventListener('click', function() {
+      currentFilter = 'resolved';
+      setActiveBtn(this);
+      renderMarkers();
+    });
+  });
+</script>
+{% endblock %}

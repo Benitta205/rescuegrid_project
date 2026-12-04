@@ -1,0 +1,241 @@
+{% extends 'core/base.html' %}
+{% block title %}— Volunteer Registration{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+{% endblock %}
+{% block content %}
+<div class="wrap" style="max-width:1280px;">
+  <div style="display:grid;grid-template-columns:1fr 1.35fr;gap:32px;align-items:start;">
+    <div>
+      <div class="section-title">Pre-Registration</div>
+      <h1 style="margin:0 0 8px;font-size:26px;">Register as a Volunteer</h1>
+      <p style="color:var(--muted);font-size:14px;margin-bottom:26px;">Your profile is verified before it enters the dispatch queue.</p>
+
+      <form method="post" id="regForm">
+        {% csrf_token %}
+        <div class="field"><label>Username</label>{{ form.username }}</div>
+        <div class="field"><label>Email</label>{{ form.email }}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+          <div class="field"><label>Password</label>{{ form.password1 }}</div>
+          <div class="field"><label>Confirm password</label>{{ form.password2 }}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+          <div class="field"><label>Full name</label>{{ form.full_name }}</div>
+          <div class="field"><label>Phone</label>{{ form.phone }}</div>
+        </div>
+        <div class="field"><label>Address / ward</label>{{ form.address }}</div>
+
+        <label>Skills</label>
+        <div style="margin-bottom:16px;">
+          {% for cb in form.skills %}<label class="chip">{{ cb.tag }} {{ cb.choice_label }}</label>{% endfor %}
+        </div>
+        <label>Equipment owned</label>
+        <div style="margin-bottom:20px;">
+          {% for cb in form.equipment %}<label class="chip">{{ cb.tag }} {{ cb.choice_label }}</label>{% endfor %}
+        </div>
+
+        {{ form.latitude }}
+        {{ form.longitude }}
+        <button type="submit" class="btn btn-primary" style="width:100%;">Send verification code</button>
+      </form>
+      {% if form.errors %}<div class="card" style="margin-top:14px;border-left:4px solid var(--alert);">{{ form.errors }}</div>{% endif %}
+    </div>
+
+    <!-- Fixed/Sticky Map Card with Increased Width (~680px) -->
+    <div class="card" style="padding:22px;display:flex;flex-direction:column;position:sticky;top:80px;box-shadow:0 4px 16px rgba(0,0,0,0.06);">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+        <div class="section-title" style="margin:0;">Deployment Base Location</div>
+        <button type="button" id="btnLocate" class="btn btn-outline" style="padding:4px 10px;font-size:12px;display:inline-flex;align-items:center;gap:4px;">
+          📍 Locate My GPS
+        </button>
+      </div>
+
+      <!-- Map Search Bar -->
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <input type="text" id="mapSearchInput" placeholder="Search Kerala town/landmark (e.g., Aluva, Wayanad)..." style="flex:1;padding:7px 11px;font-size:12.5px;border:1px solid var(--border);border-radius:6px;outline:none;">
+        <button type="button" id="btnMapSearch" class="btn btn-primary" style="padding:7px 14px;font-size:12px;">Find</button>
+      </div>
+
+      <!-- Quick Jump Hotspot Pills -->
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;">
+        <span style="font-size:11px;color:var(--muted);align-self:center;">Quick jump:</span>
+        <button type="button" class="rg-quick-chip" data-lat="10.1076" data-lng="76.3516">Aluva</button>
+        <button type="button" class="rg-quick-chip" data-lat="11.5512" data-lng="76.1264">Meppadi/Wayanad</button>
+        <button type="button" class="rg-quick-chip" data-lat="10.0889" data-lng="77.0595">Munnar</button>
+        <button type="button" class="rg-quick-chip" data-lat="9.4265" data-lng="76.4716">Kuttanad</button>
+        <button type="button" class="rg-quick-chip" data-lat="9.9816" data-lng="76.2999">Kochi</button>
+        <button type="button" class="rg-quick-chip" data-lat="8.5241" data-lng="76.9366">Trivandrum</button>
+        <button type="button" class="rg-quick-chip" data-lat="10.5276" data-lng="76.2144">Thrissur</button>
+        <button type="button" class="rg-quick-chip" data-lat="11.2588" data-lng="75.7804">Kozhikode</button>
+      </div>
+
+      <!-- Interactive Map with Expanded Area (Height: 480px, Width: ~680px) -->
+      <div id="map" style="height:480px;width:100%;border-radius:8px;border:1px solid var(--border);position:relative;"></div>
+
+      <!-- Live Location & Place Name Readout -->
+      <div style="margin-top:12px;padding:10px 14px;background:#F9FAFB;border-radius:6px;border:1px solid var(--border);display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div style="font-size:12px;font-weight:600;color:var(--text);" id="placeNameReadout">
+            📌 Selected Place: <span style="font-weight:400;color:var(--muted);">Click on map or search above</span>
+          </div>
+          <button type="button" id="btnUseAddress" class="btn btn-outline" style="padding:3px 8px;font-size:11px;display:none;">
+            📋 Fill as Address
+          </button>
+        </div>
+        <div class="badge badge-primary" id="coordReadout" style="align-self:flex-start;font-size:11px;">
+          Latitude: — · Longitude: —
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/static/core/js/rescuegrid_maps.js?v=5.0"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const defaultLat = 10.5276;
+    const defaultLng = 76.2144;
+    const latInput = document.getElementById('id_latitude');
+    const lngInput = document.getElementById('id_longitude');
+    const addressInput = document.getElementById('id_address');
+    const coordReadout = document.getElementById('coordReadout');
+    const placeReadout = document.getElementById('placeNameReadout');
+    const btnUseAddress = document.getElementById('btnUseAddress');
+
+    let initialLat = (latInput && latInput.value) ? parseFloat(latInput.value) : defaultLat;
+    let initialLng = (lngInput && lngInput.value) ? parseFloat(lngInput.value) : defaultLng;
+
+    const map = RescueGridMap.initMap('map', {
+      center: [initialLat, initialLng],
+      zoom: (latInput && latInput.value) ? 12 : 8
+    });
+
+    // Invalidate size once rendered
+    setTimeout(function() {
+      map.invalidateSize();
+    }, 200);
+
+    let marker = null;
+    let currentPlaceName = "";
+
+    function setLocation(lat, lng, zoom = null) {
+      if (latInput) latInput.value = lat.toFixed(6);
+      if (lngInput) lngInput.value = lng.toFixed(6);
+      if (coordReadout) coordReadout.innerText = `Latitude: ${lat.toFixed(5)} · Longitude: ${lng.toFixed(5)}`;
+
+      if (!marker) {
+        marker = L.marker([lat, lng], {
+          draggable: true,
+          icon: RescueGridMap.createPinIcon('volunteer_available')
+        }).addTo(map);
+
+        marker.on('dragend', function (e) {
+          const pos = e.target.getLatLng();
+          setLocation(pos.lat, pos.lng);
+        });
+      } else {
+        marker.setLatLng([lat, lng]);
+      }
+
+      if (zoom) {
+        map.flyTo([lat, lng], zoom, { duration: 1.2 });
+      }
+
+      if (placeReadout) {
+        placeReadout.innerHTML = `📌 Selected Place: <span style="color:#0284C7;font-weight:600;">Resolving place name...</span>`;
+      }
+
+      RescueGridMap.reverseGeocode(lat, lng, function (name) {
+        currentPlaceName = name;
+        if (placeReadout) {
+          placeReadout.innerHTML = `📌 Selected Place: <strong style="color:var(--text);">${name}</strong>`;
+        }
+        if (btnUseAddress) {
+          btnUseAddress.style.display = 'inline-block';
+        }
+        marker.bindPopup(`<b>${name}</b><br><span style="font-size:11px;color:#6B7280;">${lat.toFixed(4)}, ${lng.toFixed(4)}</span>`).openPopup();
+      });
+    }
+
+    if (latInput && latInput.value && lngInput && lngInput.value) {
+      setLocation(initialLat, initialLng, 12);
+    }
+
+    map.on('click', function (e) {
+      setLocation(e.latlng.lat, e.latlng.lng);
+    });
+
+    // Fill as Address button
+    if (btnUseAddress) {
+      btnUseAddress.addEventListener('click', function () {
+        if (currentPlaceName && addressInput) {
+          addressInput.value = currentPlaceName;
+          addressInput.focus();
+        }
+      });
+    }
+
+    // Search bar functionality
+    function performSearch() {
+      const searchBox = document.getElementById('mapSearchInput');
+      if (!searchBox) return;
+      const q = searchBox.value;
+      if (!q.trim()) return;
+      RescueGridMap.forwardGeocode(q, function (result) {
+        if (result) {
+          setLocation(result.lat, result.lng, 13);
+        } else {
+          alert('Location not found in Kerala. Try searching for a major town, panchayat, or district name.');
+        }
+      });
+    }
+
+    const btnSearch = document.getElementById('btnMapSearch');
+    if (btnSearch) btnSearch.addEventListener('click', performSearch);
+
+    const searchInput = document.getElementById('mapSearchInput');
+    if (searchInput) {
+      searchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          performSearch();
+        }
+      });
+    }
+
+    // Quick jump chips
+    document.querySelectorAll('.rg-quick-chip').forEach(chip => {
+      chip.addEventListener('click', function () {
+        const lat = parseFloat(this.getAttribute('data-lat'));
+        const lng = parseFloat(this.getAttribute('data-lng'));
+        setLocation(lat, lng, 12);
+      });
+    });
+
+    // GPS Locate Me
+    const btnLocate = document.getElementById('btnLocate');
+    if (btnLocate) {
+      btnLocate.addEventListener('click', function () {
+        if (!navigator.geolocation) {
+          alert('Geolocation is not supported by your browser.');
+          return;
+        }
+        const btn = this;
+        btn.innerText = 'Locating...';
+        navigator.geolocation.getCurrentPosition(
+          function (position) {
+            btn.innerText = '📍 Locate My GPS';
+            setLocation(position.coords.latitude, position.coords.longitude, 14);
+          },
+          function (error) {
+            btn.innerText = '📍 Locate My GPS';
+            alert('Could not retrieve your location: ' + error.message);
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      });
+    }
+  });
+</script>
+{% endblock %}

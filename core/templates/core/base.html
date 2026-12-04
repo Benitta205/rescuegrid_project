@@ -1,0 +1,79 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>{% block title %}RescueGrid{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'core/css/style.css' %}?v=2.4">
+  {% block extra_head %}{% endblock %}
+</head>
+
+<body>
+  <a href="#main" class="rg-btn rg-btn--primary" style="position:absolute;left:-999px" onfocus="this.style.left='8px'"
+    onblur="this.style.left='-999px'">Skip to content</a>
+
+  <header class="rg-nav">
+    <div class="rg-wrap">
+      <a class="rg-brand" href="/">RescueGrid</a>
+
+      <nav class="rg-links" id="rg-links" aria-label="Main">
+        {% if user.is_authenticated %}
+          {% if user.role == 'admin' %}
+            <a class="rg-link" href="{% url 'admin_dashboard' %}">Dashboard</a>
+            <a class="rg-link" href="{% url 'admin_post_disaster_analysis' %}">Post-Disaster Analysis</a>
+            <a class="rg-link" href="{% url 'admin_disaster_oversight' %}">Disaster Oversight</a>
+            <a class="rg-link" href="{% url 'admin_coordinators' %}">Coordinators</a>
+            <a class="rg-link" href="{% url 'admin_volunteers' %}">Volunteers</a>
+            <a class="rg-btn rg-btn--ghost" href="{% url 'logout' %}" style="padding:6px 14px;font-size:13px;">Log out ({{ user.username }})</a>
+          {% elif user.role == 'coordinator' %}
+            <a class="rg-link" href="{% url 'coordinator_dashboard' %}">Dashboard</a>
+            <a class="rg-link" href="{% url 'log_disaster' %}">+ Log Disaster</a>
+            <a class="rg-btn rg-btn--ghost" href="{% url 'logout' %}" style="padding:6px 14px;font-size:13px;">Log out ({{ user.username }})</a>
+          {% else %}
+            <a class="rg-link" href="{% url 'volunteer_dashboard' %}">Dashboard</a>
+            <a class="rg-btn rg-btn--ghost" href="{% url 'logout' %}" style="padding:6px 14px;font-size:13px;">Log out ({{ user.username }})</a>
+          {% endif %}
+        {% else %}
+          <a class="rg-link" href="/">Home</a>
+          <a class="rg-link" href="/#field-operations">Field operations</a>
+          <a class="rg-link" href="/#about">About</a>
+          <a class="rg-link" href="{% url 'login' %}">Log in</a>
+          <a class="rg-link" href="{% url 'admin_login' %}">Admin Login</a>
+          <a class="rg-btn rg-btn--primary" href="{% url 'volunteer_register' %}">Register</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  {% if messages %}
+  <div class="rg-wrap" role="status">
+    {% for message in messages %}
+    {% if message.tags == 'error' %}
+    <div class="rg-msg rg-badge--critical" style="border-style:solid;border-width:2px">⚠ {{ message }}</div>
+    {% elif message.tags == 'warning' %}
+    <div class="rg-msg rg-badge--caution" style="border-style:dashed;border-width:2px">▲ {{ message }}</div>
+    {% else %}
+    <div class="rg-msg rg-badge--safe" style="border-style:dotted;border-width:2px">✔ {{ message }}</div>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <main id="main">{% block content %}{% endblock %}</main>
+
+  <footer class="rg-footer">
+    <div class="rg-wrap" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <small>RescueGrid: volunteer coordination for disaster response.</small>
+      <a href="{% url 'admin_login' %}" style="font-size:12px;color:var(--muted);text-decoration:none;">Admin Portal</a>
+    </div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+
+</html>

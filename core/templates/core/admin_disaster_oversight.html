@@ -1,0 +1,171 @@
+{% extends 'core/base.html' %}
+{% block title %}— Disaster Oversight{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div style="display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:22px;">
+    <a href="?tab=active" class="chip" style="border:none;border-radius:0;margin:0;{% if tab == 'active' %}border-bottom:2px solid var(--primary);color:var(--primary);font-weight:600;{% endif %}">Active Disasters</a>
+    <a href="?tab=history" class="chip" style="border:none;border-radius:0;margin:0;{% if tab == 'history' %}border-bottom:2px solid var(--primary);color:var(--primary);font-weight:600;{% endif %}">Resolved History</a>
+  </div>
+
+  <!-- Statewide Command Oversight Map -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+    <div>
+      <div class="section-title" style="margin:0;">Statewide Spatial Monitoring</div>
+      <p style="font-size:12.5px;color:var(--muted);margin:2px 0 0;">
+        Real-time spatial visualization of {% if tab == 'active' %}active response operations{% else %}resolved incident archives{% endif %} across Kerala.
+      </p>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+      <button type="button" class="rg-quick-chip" id="adminFilterAll" style="background:#1F2937;color:#fff;font-weight:600;">Show All</button>
+      <button type="button" class="rg-quick-chip" id="adminFilterHigh">🚨 High Severity Only</button>
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px;margin-bottom:28px;">
+    <div id="adminMap" style="height:460px;border-radius:8px;border:1px solid var(--border);position:relative;"></div>
+    <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);">
+      <div id="adminMapSummary">Statewide spatial feed active...</div>
+      <div style="display:flex;gap:12px;align-items:center;">
+        <span style="display:inline-flex;align-items:center;gap:4px;"><span style="color:#B91C1C;">●</span> High Severity</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;"><span style="color:#EA580C;">●</span> Medium Severity</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;"><span style="color:#10B981;">✔</span> Resolved</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Incident records</div>
+  <div class="table-wrap">
+    <div class="row head" style="grid-template-columns:1.6fr 0.8fr 0.8fr 0.9fr 90px;">
+      <span>Disaster</span><span>Severity</span><span>Status</span><span>Coordinator</span><span>Actions</span>
+    </div>
+    {% for d in disasters %}
+    <div class="row" style="grid-template-columns:1.6fr 0.8fr 0.8fr 0.9fr 90px;">
+      <div>
+        <a href="{% url 'incident_detail' d.id %}" style="font-weight:600;color:inherit;text-decoration:none;">
+          {{ d.get_disaster_type_display }}
+        </a>
+        <div style="font-size:12px;color:var(--muted);">{{ d.description|truncatechars:35 }}</div>
+      </div>
+      <div><span class="badge {% if d.severity == 'high' %}badge-alert{% else %}badge-muted{% endif %}">{{ d.get_severity_display }}</span></div>
+      <div><span class="badge {% if d.status == 'active' %}badge-primary{% else %}badge-muted{% endif %}">{{ d.get_status_display }}</span></div>
+      <span>{{ d.coordinator.full_name }}</span>
+      <div>
+        <a href="{% url 'incident_detail' d.id %}" class="btn btn-outline" style="padding:4px 8px;font-size:11.5px;">View</a>
+      </div>
+    </div>
+    {% empty %}<div class="row" style="color:var(--muted);">No disasters in this view.</div>{% endfor %}
+  </div>
+</div>
+
+<script id="oversightData" type="application/json">
+[
+  {% for d in disasters %}
+    {% if d.latitude and d.longitude %}
+    {
+      "id": {{ d.id }},
+      "type": "{{ d.get_disaster_type_display|escapejs }}",
+      "severity": "{{ d.severity|escapejs }}",
+      "status": "{{ d.status|escapejs }}",
+      "description": "{{ d.description|truncatechars:50|escapejs }}",
+      "coordinator": "{{ d.coordinator.full_name|escapejs }}",
+      "lat": {{ d.latitude }},
+      "lng": {{ d.longitude }},
+      "url": "{% url 'incident_detail' d.id %}"
+    }{% if not forloop.last %},{% endif %}
+    {% endif %}
+  {% endfor %}
+]
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/static/core/js/rescuegrid_maps.js?v=5.0"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const rawData = document.getElementById('oversightData').textContent;
+    let disasters = [];
+    try {
+      disasters = JSON.parse(rawData);
+    } catch(e) {
+      console.error('Invalid oversight JSON', e);
+    }
+
+    const map = RescueGridMap.initMap('adminMap', {
+      center: RescueGridMap.KERALA_CENTER,
+      zoom: 8
+    });
+
+    let highSeverityOnly = false;
+    let markersLayer = L.layerGroup().addTo(map);
+
+    function renderAdminMarkers() {
+      markersLayer.clearLayers();
+      const bounds = L.latLngBounds();
+      let count = 0;
+
+      disasters.forEach(d => {
+        if (highSeverityOnly && d.severity !== 'high') return;
+
+        count++;
+        bounds.extend([d.lat, d.lng]);
+
+        const pinType = d.status === 'resolved' ? 'resolved' : 'disaster';
+        const marker = L.marker([d.lat, d.lng], {
+          icon: RescueGridMap.createPinIcon(pinType, { severity: d.severity })
+        });
+
+        RescueGridMap.reverseGeocode(d.lat, d.lng, function(place) {
+          marker.bindPopup(`
+            <div style="min-width:200px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <b style="font-size:13px;color:#111827;">${d.type}</b>
+                <span class="badge ${d.severity === 'high' ? 'badge-alert' : 'badge-muted'}" style="font-size:10px;">${d.severity.toUpperCase()}</span>
+              </div>
+              <div style="font-size:12px;color:#374151;margin-bottom:4px;">${place}</div>
+              <div style="font-size:11.5px;color:#6B7280;margin-bottom:6px;">${d.description}</div>
+              <div style="font-size:11px;color:#4B5563;margin-bottom:8px;">Coordinator: <b>${d.coordinator}</b></div>
+              <a href="${d.url}" class="btn btn-primary" style="display:block;text-align:center;padding:5px 8px;font-size:11.5px;text-decoration:none;">
+                Review Incident Details →
+              </a>
+            </div>
+          `);
+        });
+
+        markersLayer.addLayer(marker);
+      });
+
+      document.getElementById('adminMapSummary').innerText =
+        `Visualizing ${count} incident(s) across Kerala. Click any marker for operational intelligence.`;
+
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+      }
+    }
+
+    renderAdminMarkers();
+
+    const btnAll = document.getElementById('adminFilterAll');
+    const btnHigh = document.getElementById('adminFilterHigh');
+
+    btnAll.addEventListener('click', function() {
+      highSeverityOnly = false;
+      btnAll.style.background = '#1F2937';
+      btnAll.style.color = '#fff';
+      btnHigh.style.background = '#F3F4F6';
+      btnHigh.style.color = '#374151';
+      renderAdminMarkers();
+    });
+
+    btnHigh.addEventListener('click', function() {
+      highSeverityOnly = true;
+      btnHigh.style.background = '#B91C1C';
+      btnHigh.style.color = '#fff';
+      btnAll.style.background = '#F3F4F6';
+      btnAll.style.color = '#374151';
+      renderAdminMarkers();
+    });
+  });
+</script>
+{% endblock %}

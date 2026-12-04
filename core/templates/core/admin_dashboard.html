@@ -1,0 +1,50 @@
+{% extends 'core/base.html' %}
+{% block title %}— Admin Dashboard | RescueGrid{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <!-- TOP STATS ROW -->
+  <div class="stat-row">
+    <div class="stat-card"><div class="num">{{ coordinator_count }}</div><div class="lbl">Coordinators</div></div>
+    <div class="stat-card"><div class="num">{{ volunteer_count }}</div><div class="lbl">Volunteers</div></div>
+    <div class="stat-card"><div class="num alert">{{ active_disasters }}</div><div class="lbl">Active Disasters</div></div>
+    <div class="stat-card"><div class="num" style="color:#10B981;">{{ resolved_disasters }}</div><div class="lbl">Resolved Operations</div></div>
+  </div>
+
+  <!-- QUICK ACCESS MODULES -->
+  <div class="section-title">Quick access</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:16px;margin-bottom:var(--s6);">
+    <a href="{% url 'admin_coordinators' %}" class="card" style="color:inherit;">
+      <h3 style="margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:6px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        Coordinators
+      </h3>
+      <p style="font-size:12.5px;color:var(--muted);margin:0;">Add, view, and deactivate coordinator accounts.</p>
+    </a>
+    <a href="{% url 'admin_volunteers' %}" class="card" style="color:inherit;">
+      <h3 style="margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:6px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        Volunteers
+      </h3>
+      <p style="font-size:12.5px;color:var(--muted);margin:0;">View registered volunteers and manage access.</p>
+    </a>
+    <a href="{% url 'admin_disaster_oversight' %}" class="card" style="color:inherit;">
+      <h3 style="margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:6px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        Disaster Oversight
+      </h3>
+      <p style="font-size:12.5px;color:var(--muted);margin:0;">Active incidents, history, and risk zones.</p>
+    </a>
+    <a href="#post-disaster-analysis" class="card" style="color:inherit;border-color:#90CAF9;background:#F8FAFC;">
+      <h3 style="margin:0 0 6px;font-size:15px;color:#0D47A1;display:flex;align-items:center;gap:6px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        Post-Disaster Analysis
+      </h3>
+      <p style="font-size:12.5px;color:var(--muted);margin:0;">Patterns in repeat hotspots, coordination, and skill gaps.</p>
+    </a>
+  </div>
+
+  <!-- EMBEDDED POST-DISASTER ANALYSIS SECTION -->
+  {% include 'core/includes/post_disaster_analysis_section.html' %}
+</div>
+{% endblock %}

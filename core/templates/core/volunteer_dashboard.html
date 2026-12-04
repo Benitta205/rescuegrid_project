@@ -1,0 +1,160 @@
+{% extends 'core/base.html' %}
+{% block title %}— Volunteer Dashboard{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+{% endblock %}
+{% block content %}
+<div class="wrap" style="max-width:960px;">
+
+  <div class="card" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;flex-wrap:wrap;gap:14px;">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <h3 style="margin:0;font-size:16px;">{% if volunteer.status == 'available' %}Available for Rapid Dispatch{% else %}Currently Unavailable{% endif %}</h3>
+        <span class="badge {% if volunteer.status == 'available' %}badge-primary{% else %}badge-muted{% endif %}">
+          {% if volunteer.status == 'available' %}● ACTIVE{% else %}PAUSED{% endif %}
+        </span>
+      </div>
+      <p style="color:var(--muted);font-size:12.5px;margin:3px 0 0;">
+        Registered station: <strong>{{ volunteer.address }}</strong>
+      </p>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" name="toggle_status" class="btn {% if volunteer.status == 'available' %}btn-primary{% else %}btn-outline{% endif %}">
+        {% if volunteer.status == 'available' %}Set Unavailable{% else %}Set Available{% endif %}
+      </button>
+    </form>
+  </div>
+
+  <div class="section-title">Task notification &amp; dispatch</div>
+  {% if pending_task %}
+    <div class="card" style="border-left:4px solid var(--alert);margin-bottom:30px;padding:20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+        <span class="badge badge-alert">🚨 IMMEDIATE ACTION REQUIRED</span>
+        <span class="badge badge-primary">📱 Notified via {{ pending_task.notified_via }}</span>
+      </div>
+      <h3 style="margin:0 0 6px;font-size:18px;">{{ pending_task.disaster.get_disaster_type_display }} — {{ pending_task.disaster.description|truncatechars:60 }}</h3>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:6px;">
+        Severity: <b class="badge {% if pending_task.disaster.severity == 'high' %}badge-alert{% else %}badge-muted{% endif %}">{{ pending_task.disaster.get_severity_display|upper }}</b> ·
+        Coordinator: <b>{{ pending_task.assigned_by.full_name|default:pending_task.assigned_by }}</b> ·
+        Respond before: <b>{{ pending_task.response_deadline|date:"H:i" }}</b>
+      </p>
+
+      {% if pending_task.disaster.latitude and pending_task.disaster.longitude %}
+      <!-- Interactive Dispatch Map -->
+      <div style="margin:14px 0;">
+        <div id="volunteerDispatchMap" style="height:360px;border-radius:8px;border:1px solid var(--border);position:relative;"></div>
+        <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);">
+          <div id="missionPlaceReadout">📍 Resolving mission location...</div>
+          <div id="missionDistanceBadge" class="badge badge-primary">Calculating proximity...</div>
+        </div>
+      </div>
+      {% endif %}
+
+      <p style="font-size:12px;color:var(--rg-text-off);margin-bottom:14px;">
+        📱 An emergency dispatch SMS was transmitted to your phone <b>{{ volunteer.phone }}</b>.
+      </p>
+      <div style="display:flex;gap:12px;margin-top:6px;">
+        <a href="{% url 'respond_task' pending_task.id 'accept' %}" class="btn btn-primary" style="padding:8px 22px;font-size:13px;font-weight:600;">
+          ✔ Accept Task &amp; Deploy
+        </a>
+        <a href="{% url 'respond_task' pending_task.id 'reject' %}" class="btn btn-outline" style="padding:8px 18px;font-size:13px;">
+          ✖ Decline
+        </a>
+      </div>
+    </div>
+  {% else %}
+    <div class="card" style="margin-bottom:30px;color:var(--muted);font-size:13.5px;padding:20px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:20px;">🛡️</span>
+        <div>
+          <b>No pending assignments at this moment.</b>
+          <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">
+            Your status is {% if volunteer.status == 'available' %}<strong style="color:var(--primary);">AVAILABLE</strong> — you will receive immediate automated SMS alerts when an incident occurs in your zone{% else %}<strong>UNAVAILABLE</strong> — set yourself to Available above to receive dispatch assignments{% endif %}.
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="section-title">Task history &amp; operations log</div>
+  <div class="table-wrap">
+    <div class="row head" style="grid-template-columns:1.3fr 0.8fr 0.8fr 0.8fr;">
+      <span>Disaster</span><span>Date</span><span>Response</span><span>Channel</span>
+    </div>
+    {% for t in history %}
+    <div class="row" style="grid-template-columns:1.3fr 0.8fr 0.8fr 0.8fr;">
+      <span>{{ t.disaster.get_disaster_type_display }} — {{ t.disaster.description|truncatechars:24 }}</span>
+      <span>{{ t.assigned_at|date:"d M Y" }}</span>
+      <span class="badge {% if t.response == 'accepted' %}badge-primary{% elif t.response == 'rejected' %}badge-alert{% else %}badge-muted{% endif %}">{{ t.get_response_display }}</span>
+      <span class="badge badge-muted">📱 {{ t.notified_via }}</span>
+    </div>
+    {% empty %}
+    <div class="row" style="color:var(--muted);">No past task records yet.</div>
+    {% endfor %}
+  </div>
+
+</div>
+
+{% if pending_task and pending_task.disaster.latitude and pending_task.disaster.longitude %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/static/core/js/rescuegrid_maps.js?v=5.0"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const disasterLat = {{ pending_task.disaster.latitude }};
+    const disasterLng = {{ pending_task.disaster.longitude }};
+    const volLat = {{ volunteer.latitude|default:"null" }};
+    const volLng = {{ volunteer.longitude|default:"null" }};
+
+    const map = RescueGridMap.initMap('volunteerDispatchMap', {
+      center: [disasterLat, disasterLng],
+      zoom: 12
+    });
+
+    const bounds = L.latLngBounds();
+    bounds.extend([disasterLat, disasterLng]);
+
+    // Disaster pin
+    const disasterMarker = L.marker([disasterLat, disasterLng], {
+      icon: RescueGridMap.createPinIcon('disaster', { severity: '{{ pending_task.disaster.severity }}' })
+    }).addTo(map);
+
+    RescueGridMap.reverseGeocode(disasterLat, disasterLng, function(place) {
+      document.getElementById('missionPlaceReadout').innerHTML = `📍 Mission Location: <strong>${place}</strong>`;
+      disasterMarker.bindPopup(`<b>{{ pending_task.disaster.get_disaster_type_display }}</b><br>${place}`).openPopup();
+    });
+
+    // Volunteer base pin & route
+    if (volLat != null && volLng != null) {
+      bounds.extend([volLat, volLng]);
+
+      const volMarker = L.marker([volLat, volLng], {
+        icon: RescueGridMap.createPinIcon('home')
+      }).addTo(map);
+      volMarker.bindPopup(`<b>Your Base Station</b><br>{{ volunteer.address|escapejs }}`);
+
+      // Distance
+      const R = 6371;
+      const dLat = (disasterLat - volLat) * Math.PI / 180;
+      const dLon = (disasterLng - volLng) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(volLat * Math.PI / 180) * Math.cos(disasterLat * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      const dist = (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1);
+
+      document.getElementById('missionDistanceBadge').innerText = `⚡ ${dist} km away from your base station`;
+
+      // Dotted vector line
+      L.polyline([[volLat, volLng], [disasterLat, disasterLng]], {
+        color: '#DC2626',
+        weight: 3,
+        opacity: 0.7,
+        dashArray: '6, 8'
+      }).addTo(map);
+
+      map.fitBounds(bounds, { padding: [40, 40] });
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

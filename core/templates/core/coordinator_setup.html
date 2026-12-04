@@ -1,0 +1,23 @@
+{% extends 'core/base.html' %}
+{% block title %}— Complete Setup{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:center;min-height:70vh;padding:40px;">
+  <div class="card" style="width:420px;">
+    <h2 style="margin:0 0 6px;font-size:20px;">Complete your account setup</h2>
+    <p style="color:var(--muted);font-size:13.5px;margin-bottom:20px;">Welcome, <b>{{ coordinator.full_name }}</b> — set a password and add your contact number to activate your account.</p>
+
+    <div class="card" style="background:#F1F3F0;margin-bottom:20px;">
+      <div style="font-size:13px;display:flex;justify-content:space-between;padding:3px 0;"><span style="color:var(--muted);">Designation</span><span>{{ coordinator.designation }}</span></div>
+      <div style="font-size:13px;display:flex;justify-content:space-between;padding:3px 0;"><span style="color:var(--muted);">Area assigned</span><span>{{ coordinator.area_assigned }}</span></div>
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="field"><label>Phone number</label>{{ form.phone }}</div>
+      <div class="field"><label>Create password</label>{{ form.password1 }}</div>
+      <div class="field"><label>Confirm password</label>{{ form.password2 }}</div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Activate account &amp; log in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

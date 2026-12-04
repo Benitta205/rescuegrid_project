@@ -1,0 +1,766 @@
+{% load static %}
+<div class="pda-section" id="post-disaster-analysis">
+  <!-- SECTION HEADER -->
+  <div class="pda-header">
+    <div class="pda-header-title">
+      <div>
+        <h2>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--rg-primary);">
+            <path d="M3 3v18h18"/>
+            <path d="m19 9-5 5-4-4-3 3"/>
+          </svg>
+          Post-Disaster Analysis &amp; Patterns
+        </h2>
+        <p>Analyze completed operations and ongoing responses: identify repeat emergency areas, evaluate coordination efficiency, and address volunteer skill shortages.</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <a href="{% url 'admin_post_disaster_analysis' %}" class="btn btn-outline" style="padding:6px 14px;font-size:12.5px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        Dedicated Analysis Page
+      </a>
+      <button type="button" onclick="window.print()" class="btn btn-outline" style="padding:6px 12px;font-size:12.5px;" title="Print Report">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+        Print
+      </button>
+    </div>
+  </div>
+
+  <!-- EXECUTIVE INSIGHTS STRIP (PLAIN-ENGLISH DIAGNOSIS) -->
+  <div class="section-title" style="margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+    <span>Key Operational Takeaways &amp; Next Steps</span>
+  </div>
+  <div class="pda-insights-grid">
+    {% for insight in analysis.executive_insights %}
+    <div class="pda-insight-box is-{{ insight.level }}">
+      <div class="pda-insight-header">
+        <span>{{ insight.icon }}</span>
+        <span>{{ insight.title }}</span>
+      </div>
+      <div class="pda-insight-headline">{{ insight.headline }}</div>
+      <div class="pda-insight-detail">{{ insight.detail }}</div>
+      <div class="pda-insight-action">{{ insight.recommendation }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- COMPACT METRICS BAR -->
+  <div class="pda-kpi-grid" style="margin-bottom:var(--s5);">
+    <div class="pda-kpi-card kpi-accent-green" style="padding:14px 16px;">
+      <div class="pda-kpi-lbl">Completed Operations</div>
+      <div class="pda-kpi-num" style="font-size:1.6rem;">
+        {{ analysis.resolved_count }} <span style="font-size:1rem;color:var(--rg-text-off);font-weight:600;">/ {{ analysis.total_disasters_count }}</span>
+      </div>
+      <div class="pda-kpi-sub">{{ analysis.completion_rate }}% resolution rate</div>
+    </div>
+
+    <div class="pda-kpi-card kpi-accent-red" style="padding:14px 16px;">
+      <div class="pda-kpi-lbl">Repeat Hotspot Areas</div>
+      <div class="pda-kpi-num" style="font-size:1.6rem;color:#DC2626;">
+        {{ analysis.repeat_hotspots_count }}
+      </div>
+      <div class="pda-kpi-sub">Jurisdictions with 2+ emergency requests</div>
+    </div>
+
+    <div class="pda-kpi-card kpi-accent-navy" style="padding:14px 16px;">
+      <div class="pda-kpi-lbl">Volunteer Mobilization</div>
+      <div class="pda-kpi-num" style="font-size:1.6rem;">
+        {{ analysis.total_accepted_volunteers }} <span style="font-size:1rem;color:var(--rg-text-off);font-weight:600;">/ {{ analysis.total_required_volunteers }}</span>
+      </div>
+      <div class="pda-kpi-sub">{{ analysis.overall_fulfillment_rate }}% headcount fulfilled</div>
+    </div>
+
+    <div class="pda-kpi-card {% if analysis.total_shortages_detected > 0 %}kpi-accent-amber{% else %}kpi-accent-green{% endif %}" style="padding:14px 16px;">
+      <div class="pda-kpi-lbl">Skill Gaps Detected</div>
+      <div class="pda-kpi-num" style="font-size:1.6rem;{% if analysis.total_shortages_detected > 0 %}color:#D97706;{% else %}color:#10B981;{% endif %}">
+        {{ analysis.total_shortages_detected }}
+      </div>
+      <div class="pda-kpi-sub">
+        {% if analysis.total_shortages_detected > 0 %}Skills with insufficient volunteers{% else %}All requested skills covered{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVIGATION TABS -->
+  <div class="pda-nav-tabs" role="tablist">
+    <button class="pda-tab-btn is-active" id="btn-tab-overview" onclick="switchPdaTab('overview', this)">
+      🌟 Executive Overview
+    </button>
+    <button class="pda-tab-btn" id="btn-tab-hotspots" onclick="switchPdaTab('hotspots', this)">
+      📍 Area Hotspots ({{ analysis.areas_list|length }})
+    </button>
+    <button class="pda-tab-btn" id="btn-tab-coordination" onclick="switchPdaTab('coordination', this)">
+      🤝 Volunteer Coordination
+    </button>
+    <button class="pda-tab-btn" id="btn-tab-skills" onclick="switchPdaTab('skills', this)">
+      🛠️ Skill Shortages ({{ analysis.shortage_skills|length }} Shortages)
+    </button>
+    <button class="pda-tab-btn" id="btn-tab-operations" onclick="switchPdaTab('operations', this)">
+      📋 Operations Registry ({{ analysis.operations_registry|length }})
+    </button>
+  </div>
+
+  <!-- =========================================================================
+       TAB 1: EXECUTIVE OVERVIEW (DEFAULT CLEAN SCAN VIEW)
+       ========================================================================= -->
+  <div id="pda-tab-overview" class="pda-tab-content">
+    <div class="pda-grid-2">
+      <!-- LEFT: HOTSPOTS SUMMARY -->
+      <div class="pda-panel" style="margin-bottom:0;">
+        <div class="pda-panel-header">
+          <div>
+            <h3 class="pda-panel-title">
+              <span>📍</span> Areas Most In Need Of Help
+            </h3>
+            <p class="pda-panel-desc">Jurisdictions ranked by repeat emergency declarations and volunteer staffing.</p>
+          </div>
+          <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:11.5px;" onclick="switchPdaTab('hotspots', document.getElementById('btn-tab-hotspots'))">
+            View All Areas ➔
+          </button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          {% for a in analysis.areas_list|slice:":4" %}
+          <div class="pda-compact-list-item">
+            <div style="flex:1;padding-right:12px;">
+              <div style="display:flex;align-items:center;gap:6px;font-weight:700;">
+                {{ a.area_name }}
+                {% if a.is_repeat_hotspot %}
+                  <span class="pda-hotspot-pill">⚡ Repeat Hotspot</span>
+                {% endif %}
+              </div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;">
+                {{ a.total_incidents }} incident{{ a.total_incidents|pluralize }} &bull; Top type: <strong>{{ a.top_type }}</strong>
+              </div>
+              <div class="pda-meter-wrap" style="height:5px;margin-top:4px;">
+                <div class="pda-meter-fill" style="width:{{ a.frequency_bar_pct }}%;background:{% if a.is_repeat_hotspot %}#EF4444{% else %}#0D47A1{% endif %};"></div>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <span class="badge {{ a.risk_badge }}" style="padding:2px 8px;font-size:11px;">{{ a.risk_tier }}</span>
+              <div style="font-size:11px;color:var(--muted);margin-top:4px;">
+                {{ a.volunteers_accepted }}/{{ a.volunteers_required }} ({{ a.fulfillment_pct }}%)
+              </div>
+            </div>
+          </div>
+          {% empty %}
+          <div style="padding:20px;text-align:center;color:var(--muted);">No emergency operations logged yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- RIGHT: COORDINATION & SKILLS QUICK DIAGNOSIS -->
+      <div style="display:flex;flex-direction:column;gap:var(--s4);">
+        <!-- Coordination Snapshot -->
+        <div class="pda-panel" style="margin-bottom:0;flex:1;">
+          <div class="pda-panel-header">
+            <div>
+              <h3 class="pda-panel-title">
+                <span>🤝</span> Volunteer Response Funnel
+              </h3>
+              <p class="pda-panel-desc">Volunteer dispatch responsiveness and acceptance rate.</p>
+            </div>
+            <span class="badge" style="background:#E3F2FD;color:{{ analysis.coordination_metrics.coordination_color }};border-color:{{ analysis.coordination_metrics.coordination_color }};">
+              {{ analysis.coordination_metrics.coordination_rating }}
+            </span>
+          </div>
+
+          <!-- Segmented bar -->
+          <div class="pda-segmented-bar">
+            {% if analysis.coordination_metrics.total_tasks > 0 %}
+              <div class="pda-segment seg-accepted" style="width:{% widthratio analysis.coordination_metrics.accepted_tasks analysis.coordination_metrics.total_tasks 100 %}%;" title="Accepted: {{ analysis.coordination_metrics.accepted_tasks }}"></div>
+              <div class="pda-segment seg-rejected" style="width:{% widthratio analysis.coordination_metrics.rejected_tasks analysis.coordination_metrics.total_tasks 100 %}%;" title="Rejected: {{ analysis.coordination_metrics.rejected_tasks }}"></div>
+              <div class="pda-segment seg-expired" style="width:{% widthratio analysis.coordination_metrics.expired_tasks analysis.coordination_metrics.total_tasks 100 %}%;" title="Expired: {{ analysis.coordination_metrics.expired_tasks }}"></div>
+              <div class="pda-segment seg-pending" style="width:{% widthratio analysis.coordination_metrics.pending_tasks analysis.coordination_metrics.total_tasks 100 %}%;" title="Pending: {{ analysis.coordination_metrics.pending_tasks }}"></div>
+            {% else %}
+              <div class="pda-segment seg-pending" style="width:100%;"></div>
+            {% endif %}
+          </div>
+
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:8px;">
+            <span style="color:#059669;font-weight:700;">✔ {{ analysis.coordination_metrics.acceptance_rate }}% Accepted ({{ analysis.coordination_metrics.accepted_tasks }})</span>
+            <span style="color:#D97706;font-weight:600;">▲ {{ analysis.coordination_metrics.rejected_tasks }} Rejected</span>
+            <span style="color:#DC2626;font-weight:600;">⚠ {{ analysis.coordination_metrics.expired_tasks }} Expired</span>
+            <span style="color:var(--muted);">Avg speed: {{ analysis.coordination_metrics.avg_response_speed }}</span>
+          </div>
+        </div>
+
+        <!-- Skill Shortage Snapshot -->
+        <div class="pda-panel" style="margin-bottom:0;flex:1;">
+          <div class="pda-panel-header">
+            <div>
+              <h3 class="pda-panel-title">
+                <span>🛠️</span> Priority Skill Recruitment
+              </h3>
+              <p class="pda-panel-desc">Skills facing shortages in active and completed operations.</p>
+            </div>
+            <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:11.5px;" onclick="switchPdaTab('skills', document.getElementById('btn-tab-skills'))">
+              All Skills ➔
+            </button>
+          </div>
+
+          {% if analysis.shortage_skills %}
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              {% for s in analysis.shortage_skills %}
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#FEF2F2;border:1px solid #FECACA;border-radius:var(--rg-r-sm);">
+                <div>
+                  <strong style="color:#991B1B;">{{ s.skill_name }}</strong>
+                  <span style="font-size:11px;color:#7F1D1D;margin-left:6px;">(Demanded in {{ s.times_demanded }} operation{{ s.times_demanded|pluralize }})</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span style="font-size:11.5px;font-weight:700;color:#DC2626;">-{{ s.shortage_gap }} Short</span>
+                  <span class="badge {{ s.status_badge }}" style="padding:2px 6px;font-size:10px;">{{ s.status_label }}</span>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div style="padding:14px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:var(--rg-r-sm);color:#065F46;font-size:12.5px;display:flex;align-items:center;gap:8px;">
+              <span>✔</span> No skill bottlenecks detected. The current volunteer base satisfies all disaster needs.
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       TAB 2: AREA HOTSPOTS & RECURRING NEEDS
+       ========================================================================= -->
+  <div id="pda-tab-hotspots" class="pda-tab-content" style="display:none;">
+    <div class="pda-panel">
+      <div class="pda-panel-header">
+        <div>
+          <h3 class="pda-panel-title">
+            <span>📍</span> Area Hotspots &amp; Recurring Emergency Needs
+          </h3>
+          <p class="pda-panel-desc">Study geographic patterns: which jurisdictions repeatedly need help, top disaster hazards, and volunteer coverage.</p>
+        </div>
+        <span class="pda-hotspot-pill">
+          ⚡ {{ analysis.repeat_hotspots_count }} Repeat Hotspot Zone{{ analysis.repeat_hotspots_count|pluralize }}
+        </span>
+      </div>
+
+      {% if analysis.areas_list %}
+      <div class="table-wrap">
+        <table style="width:100%;text-align:left;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#F8FAFC;border-bottom:1.5px solid #BBDEFB;">
+              <th style="padding:10px 14px;">Area / Jurisdiction</th>
+              <th style="padding:10px 14px;">Total Operations</th>
+              <th style="padding:10px 14px;">Disaster Hazards Recorded</th>
+              <th style="padding:10px 14px;">Risk Status</th>
+              <th style="padding:10px 14px;min-width:180px;">Volunteer Staffing Ratio</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in analysis.areas_list %}
+            <tr style="border-bottom:1px solid #E2E8F0;">
+              <td style="padding:12px 14px;font-weight:700;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  {{ a.area_name }}
+                  {% if a.is_repeat_hotspot %}
+                    <span class="pda-hotspot-pill">⚡ Repeat Hotspot</span>
+                  {% endif %}
+                </div>
+              </td>
+              <td style="padding:12px 14px;">
+                <span style="font-size:1.15rem;font-weight:800;color:var(--rg-primary);">{{ a.total_incidents }}</span>
+                <span style="font-size:11px;color:var(--muted);">({{ a.resolved_count }} resolved, {{ a.active_count }} active)</span>
+                <div class="pda-meter-wrap" style="height:5px;">
+                  <div class="pda-meter-fill" style="width:{{ a.frequency_bar_pct }}%;background:{% if a.is_repeat_hotspot %}#EF4444{% else %}#0D47A1{% endif %};"></div>
+                </div>
+              </td>
+              <td style="padding:12px 14px;">
+                {% for item in a.type_breakdown %}
+                  <span class="pda-badge-tag">{{ item.type }}: {{ item.count }}</span>
+                {% endfor %}
+              </td>
+              <td style="padding:12px 14px;">
+                <span class="badge {{ a.risk_badge }}">{{ a.risk_tier }}</span>
+                {% if a.high_severity_count > 0 %}
+                  <div style="font-size:11px;color:#991B1B;margin-top:2px;">{{ a.high_severity_count }} High Severity</div>
+                {% endif %}
+              </td>
+              <td style="padding:12px 14px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+                  <span>{{ a.volunteers_accepted }} / {{ a.volunteers_required }} mobilized</span>
+                  <span style="font-weight:700;">{{ a.fulfillment_pct }}%</span>
+                </div>
+                <div class="pda-meter-wrap">
+                  <div class="pda-meter-fill" style="width:{{ a.fulfillment_pct }}%;background:{% if a.fulfillment_pct >= 80 %}#10B981{% elif a.fulfillment_pct >= 50 %}#F59E0B{% else %}#EF4444{% endif %};"></div>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div style="padding:24px;text-align:center;color:var(--muted);">No area operations recorded.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       TAB 3: VOLUNTEER COORDINATION
+       ========================================================================= -->
+  <div id="pda-tab-coordination" class="pda-tab-content" style="display:none;">
+    <div class="pda-grid-2">
+      <!-- Funnel Metrics -->
+      <div class="pda-panel" style="margin-bottom:0;">
+        <div class="pda-panel-header">
+          <div>
+            <h3 class="pda-panel-title">
+              <span>🤝</span> Volunteer Response Funnel
+            </h3>
+            <p class="pda-panel-desc">Dispatch outcomes and responsiveness.</p>
+          </div>
+          <span class="badge" style="background:#E3F2FD;color:{{ analysis.coordination_metrics.coordination_color }};border-color:{{ analysis.coordination_metrics.coordination_color }};">
+            {{ analysis.coordination_metrics.coordination_rating }}
+          </span>
+        </div>
+
+        <div class="pda-segmented-bar">
+          {% if analysis.coordination_metrics.total_tasks > 0 %}
+            <div class="pda-segment seg-accepted" style="width:{% widthratio analysis.coordination_metrics.accepted_tasks analysis.coordination_metrics.total_tasks 100 %}%;"></div>
+            <div class="pda-segment seg-rejected" style="width:{% widthratio analysis.coordination_metrics.rejected_tasks analysis.coordination_metrics.total_tasks 100 %}%;"></div>
+            <div class="pda-segment seg-expired" style="width:{% widthratio analysis.coordination_metrics.expired_tasks analysis.coordination_metrics.total_tasks 100 %}%;"></div>
+            <div class="pda-segment seg-pending" style="width:{% widthratio analysis.coordination_metrics.pending_tasks analysis.coordination_metrics.total_tasks 100 %}%;"></div>
+          {% else %}
+            <div class="pda-segment seg-pending" style="width:100%;"></div>
+          {% endif %}
+        </div>
+
+        <div class="pda-legend" style="margin-top:12px;">
+          <div class="pda-legend-item"><span class="pda-legend-dot" style="background:#10B981;"></span> Accepted: <strong>{{ analysis.coordination_metrics.accepted_tasks }}</strong> ({{ analysis.coordination_metrics.acceptance_rate }}%)</div>
+          <div class="pda-legend-item"><span class="pda-legend-dot" style="background:#F59E0B;"></span> Rejected: <strong>{{ analysis.coordination_metrics.rejected_tasks }}</strong> ({{ analysis.coordination_metrics.rejection_rate }}%)</div>
+          <div class="pda-legend-item"><span class="pda-legend-dot" style="background:#EF4444;"></span> Expired: <strong>{{ analysis.coordination_metrics.expired_tasks }}</strong> ({{ analysis.coordination_metrics.expiration_rate }}%)</div>
+          <div class="pda-legend-item"><span class="pda-legend-dot" style="background:#94A3B8;"></span> Pending: <strong>{{ analysis.coordination_metrics.pending_tasks }}</strong></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;">
+          <div style="background:#F8FAFC;padding:12px;border-radius:var(--rg-r-sm);border:1px solid #E2E8F0;">
+            <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;">Avg Response Speed</div>
+            <div style="font-size:1.3rem;font-weight:800;color:var(--rg-primary);margin-top:2px;">{{ analysis.coordination_metrics.avg_response_speed }}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">SMS dispatch to volunteer response</div>
+          </div>
+          <div style="background:#F8FAFC;padding:12px;border-radius:var(--rg-r-sm);border:1px solid #E2E8F0;">
+            <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;">Task Expiration Rate</div>
+            <div style="font-size:1.3rem;font-weight:800;{% if analysis.coordination_metrics.expiration_rate > 20 %}color:#EF4444;{% else %}color:#10B981;{% endif %}margin-top:2px;">
+              {{ analysis.coordination_metrics.expiration_rate }}%
+            </div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px;">Missed response deadlines</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Staffing Health -->
+      <div class="pda-panel" style="margin-bottom:0;">
+        <div class="pda-panel-header">
+          <div>
+            <h3 class="pda-panel-title">
+              <span>🎯</span> Staffing Health Across Operations
+            </h3>
+            <p class="pda-panel-desc">Ratio of operations meeting target volunteer headcounts.</p>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
+              <span style="font-weight:600;color:#065F46;">✔ Fully Staffed Operations (100%)</span>
+              <strong>{{ analysis.coordination_metrics.fully_staffed_count }} / {{ analysis.total_disasters_count }}</strong>
+            </div>
+            <div class="pda-meter-wrap">
+              <div class="pda-meter-fill" style="width:{% if analysis.total_disasters_count > 0 %}{% widthratio analysis.coordination_metrics.fully_staffed_count analysis.total_disasters_count 100 %}{% else %}0{% endif %}%;background:#10B981;"></div>
+            </div>
+          </div>
+
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
+              <span style="font-weight:600;color:#92400E;">▲ Partially Staffed Operations</span>
+              <strong>{{ analysis.coordination_metrics.partially_staffed_count }} / {{ analysis.total_disasters_count }}</strong>
+            </div>
+            <div class="pda-meter-wrap">
+              <div class="pda-meter-fill" style="width:{% if analysis.total_disasters_count > 0 %}{% widthratio analysis.coordination_metrics.partially_staffed_count analysis.total_disasters_count 100 %}{% else %}0{% endif %}%;background:#F59E0B;"></div>
+            </div>
+          </div>
+
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;">
+              <span style="font-weight:600;color:#991B1B;">⚠ Unstaffed / 0 Accepted Volunteers</span>
+              <strong>{{ analysis.coordination_metrics.unstaffed_count }} / {{ analysis.total_disasters_count }}</strong>
+            </div>
+            <div class="pda-meter-wrap">
+              <div class="pda-meter-fill" style="width:{% if analysis.total_disasters_count > 0 %}{% widthratio analysis.coordination_metrics.unstaffed_count analysis.total_disasters_count 100 %}{% else %}0{% endif %}%;background:#EF4444;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:18px;padding:12px 14px;background:#F8FAFC;border-radius:var(--rg-r-sm);border-left:4px solid #0D47A1;font-size:12px;color:var(--rg-text-2);">
+          <strong>Operational Assessment:</strong> {{ analysis.coordination_metrics.coordination_summary }}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       TAB 4: SKILL SHORTAGE & SUPPLY GAP ANALYSIS
+       ========================================================================= -->
+  <div id="pda-tab-skills" class="pda-tab-content" style="display:none;">
+    <div class="pda-panel">
+      <div class="pda-panel-header">
+        <div>
+          <h3 class="pda-panel-title">
+            <span>🛠️</span> Skill Shortage &amp; Demand vs Supply Gap Analysis
+          </h3>
+          <p class="pda-panel-desc">Pinpoints skill shortages where disasters required volunteer capabilities that exceeded available verified supply.</p>
+        </div>
+        <div>
+          {% if analysis.total_shortages_detected > 0 %}
+            <span class="badge badge-alert" style="font-weight:700;">⚠ {{ analysis.total_shortages_detected }} Skill Deficit{{ analysis.total_shortages_detected|pluralize }} Detected</span>
+          {% else %}
+            <span class="badge badge-success" style="font-weight:700;">✔ Skills Well Balanced</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Action Needed Section -->
+      {% if analysis.shortage_skills %}
+      <div style="margin-bottom:var(--s5);">
+        <div class="section-title" style="color:#DC2626;margin-bottom:8px;">
+          🚨 Action Needed: Skills with Shortages or Deficits
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;">
+          {% for s in analysis.shortage_skills %}
+          <div style="background:#FFF5F5;border:1.5px solid #FCA5A5;border-radius:var(--rg-r-md);padding:14px 16px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <h4 style="margin:0 0 4px;font-size:14px;color:#991B1B;">{{ s.skill_name }}</h4>
+                <span class="badge {{ s.status_badge }}" style="padding:2px 8px;font-size:11px;">{{ s.status_label }}</span>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:1.3rem;font-weight:800;color:#DC2626;">-{{ s.shortage_gap }}</div>
+                <div style="font-size:11px;color:#991B1B;font-weight:600;">Net Deficit</div>
+              </div>
+            </div>
+            <div style="font-size:12px;color:#7F1D1D;margin-top:10px;padding-top:8px;border-top:1px solid #FECACA;">
+              Demanded in <strong>{{ s.times_demanded }}</strong> disaster(s) &bull; Volunteers needed: <strong>{{ s.volunteers_needed }}</strong> &bull; Available pool: <strong>{{ s.available_supply }}</strong>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Full Skills Matrix Table -->
+      <div class="section-title" style="margin-bottom:8px;">All Registered Skills Inventory</div>
+      <div class="table-wrap">
+        <table style="width:100%;text-align:left;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#F8FAFC;border-bottom:1.5px solid #BBDEFB;">
+              <th style="padding:10px 14px;">Specialized Skill</th>
+              <th style="padding:10px 14px;">Shortage Status</th>
+              <th style="padding:10px 14px;">Times Demanded</th>
+              <th style="padding:10px 14px;">Volunteers Needed</th>
+              <th style="padding:10px 14px;">Available Verified Pool</th>
+              <th style="padding:10px 14px;">Supply Deficit / Gap</th>
+              <th style="padding:10px 14px;">Task Outcome</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in analysis.skill_analysis_list %}
+            <tr style="border-bottom:1px solid #E2E8F0;">
+              <td style="padding:10px 14px;font-weight:700;color:var(--rg-primary);">
+                {{ s.skill_name }}
+              </td>
+              <td style="padding:10px 14px;">
+                <span class="badge {{ s.status_badge }}">{{ s.status_label }}</span>
+              </td>
+              <td style="padding:10px 14px;font-weight:600;">
+                {{ s.times_demanded }}
+              </td>
+              <td style="padding:10px 14px;">
+                {{ s.volunteers_needed }} needed
+              </td>
+              <td style="padding:10px 14px;">
+                <strong style="{% if s.available_supply == 0 and s.times_demanded > 0 %}color:#EF4444;{% else %}color:#10B981;{% endif %}">
+                  {{ s.available_supply }} available
+                </strong>
+                <span style="font-size:11px;color:var(--muted);">({{ s.total_registered }} total)</span>
+              </td>
+              <td style="padding:10px 14px;">
+                {% if s.shortage_gap > 0 %}
+                  <strong style="color:#DC2626;">-{{ s.shortage_gap }} short</strong>
+                {% elif s.times_demanded > 0 %}
+                  <span style="color:#059669;font-weight:600;">Covered</span>
+                {% else %}
+                  <span style="color:var(--muted);">—</span>
+                {% endif %}
+              </td>
+              <td style="padding:10px 14px;font-size:12px;">
+                <span style="color:#059669;font-weight:600;">{{ s.accepted_tasks }} accepted</span>,
+                <span style="color:#DC2626;">{{ s.expired_tasks }} expired</span>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" style="padding:20px;text-align:center;color:var(--muted);">No skills data recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       TAB 5: INCIDENT OPERATIONS REGISTRY & DRILLDOWN
+       ========================================================================= -->
+  <div id="pda-tab-operations" class="pda-tab-content" style="display:none;">
+    <div class="pda-panel">
+      <div class="pda-panel-header">
+        <div>
+          <h3 class="pda-panel-title">
+            <span>📋</span> Incident Operations Registry &amp; Post-Mortem
+          </h3>
+          <p class="pda-panel-desc">Review completed disaster operations and active emergency responses with full volunteer dispatch details.</p>
+        </div>
+      </div>
+
+      <!-- FILTER BAR FOR OPERATIONS -->
+      <div class="pda-filter-bar">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label for="pdaFilterStatus">Status:</label>
+          <select id="pdaFilterStatus" onchange="applyPdaFilters()">
+            <option value="all" {% if analysis.selected_status == 'all' %}selected{% endif %}>All Incidents ({{ analysis.total_disasters_count }})</option>
+            <option value="resolved" {% if analysis.selected_status == 'resolved' %}selected{% endif %}>Completed / Resolved ({{ analysis.resolved_count }})</option>
+            <option value="active" {% if analysis.selected_status == 'active' %}selected{% endif %}>Ongoing / Active ({{ analysis.active_count }})</option>
+          </select>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label for="pdaFilterType">Type:</label>
+          <select id="pdaFilterType" onchange="applyPdaFilters()">
+            <option value="all" {% if analysis.selected_type == 'all' %}selected{% endif %}>All Types</option>
+            <option value="flood" {% if analysis.selected_type == 'flood' %}selected{% endif %}>Flood</option>
+            <option value="landslide" {% if analysis.selected_type == 'landslide' %}selected{% endif %}>Landslide</option>
+            <option value="storm" {% if analysis.selected_type == 'storm' %}selected{% endif %}>Storm</option>
+            <option value="other" {% if analysis.selected_type == 'other' %}selected{% endif %}>Other</option>
+          </select>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label for="pdaFilterArea">Area:</label>
+          <select id="pdaFilterArea" onchange="applyPdaFilters()">
+            <option value="all" {% if analysis.selected_area == 'all' %}selected{% endif %}>All Areas</option>
+            {% for a in analysis.all_areas %}
+            <option value="{{ a }}" {% if analysis.selected_area == a %}selected{% endif %}>{{ a }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <button type="button" class="btn btn-outline" style="margin-left:auto;padding:5px 12px;font-size:12px;" onclick="resetPdaFilters()">Reset</button>
+      </div>
+
+      {% if analysis.operations_registry %}
+      <div class="table-wrap">
+        <table style="width:100%;text-align:left;border-collapse:collapse;">
+          <thead>
+            <tr style="background:#F8FAFC;border-bottom:1.5px solid #BBDEFB;">
+              <th style="padding:10px 14px;">Incident</th>
+              <th style="padding:10px 14px;">Area &amp; Coordinator</th>
+              <th style="padding:10px 14px;">Severity</th>
+              <th style="padding:10px 14px;">Status &amp; Turnaround</th>
+              <th style="padding:10px 14px;min-width:140px;">Staffing Ratio</th>
+              <th style="padding:10px 14px;">Skills Demanded</th>
+              <th style="padding:10px 14px;text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for op in analysis.operations_registry %}
+            <tr class="pda-op-row" data-status="{{ op.status }}" data-type="{{ op.disaster.disaster_type }}" data-area="{{ op.area }}" style="border-bottom:1px solid #E2E8F0;">
+              <td style="padding:12px 14px;">
+                <div style="font-weight:700;color:var(--rg-text);">
+                  {{ op.type_display }}
+                  <span style="font-size:11px;color:var(--muted);font-weight:normal;">#{{ op.id }}</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  {{ op.description }}
+                </div>
+              </td>
+              <td style="padding:12px 14px;">
+                <div style="font-weight:600;color:var(--rg-text-2);">{{ op.area }}</div>
+                <div style="font-size:11.5px;color:var(--muted);">By: {{ op.coordinator_name }}</div>
+              </td>
+              <td style="padding:12px 14px;">
+                <span class="badge {% if op.severity == 'high' %}badge-alert{% elif op.severity == 'medium' %}badge-caution{% else %}badge-muted{% endif %}">
+                  {{ op.severity_display }}
+                </span>
+              </td>
+              <td style="padding:12px 14px;">
+                <span class="badge {{ op.status_badge }}">{{ op.status_display }}</span>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">
+                  Duration: {{ op.duration_str }}
+                </div>
+              </td>
+              <td style="padding:12px 14px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+                  <span><strong>{{ op.accepted_volunteers }}</strong> / {{ op.required_volunteers }} accepted</span>
+                  <span style="font-weight:700;">{{ op.fulfillment_pct }}%</span>
+                </div>
+                <div class="pda-meter-wrap">
+                  <div class="pda-meter-fill" style="width:{{ op.fulfillment_pct }}%;background:{% if op.fulfillment_pct >= 100 %}#10B981{% elif op.fulfillment_pct > 0 %}#F59E0B{% else %}#EF4444{% endif %};"></div>
+                </div>
+              </td>
+              <td style="padding:12px 14px;">
+                {% for sk in op.required_skills %}
+                  <span class="pda-badge-tag">{{ sk.name }}</span>
+                {% empty %}
+                  <span style="font-size:12px;color:var(--muted);">General aid</span>
+                {% endfor %}
+              </td>
+              <td style="padding:12px 14px;text-align:right;">
+                <button type="button" class="btn btn-outline" style="padding:4px 10px;font-size:11.5px;" onclick="togglePdaDetail('pda-detail-{{ op.id }}')">
+                  Review Details
+                </button>
+              </td>
+            </tr>
+
+            <!-- INLINE DETAIL ACCORDION DRAWER -->
+            <tr id="pda-detail-{{ op.id }}" class="pda-detail-container" style="display:none;background:#F8FAFC;">
+              <td colspan="7" style="padding:16px 20px;border-bottom:1.5px solid #BBDEFB;">
+                <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:20px;">
+                  <!-- Volunteer Assignment Post-Mortem -->
+                  <div>
+                    <h4 style="margin:0 0 8px;font-size:13px;font-weight:700;color:var(--rg-primary);text-transform:uppercase;">
+                      Volunteer Assignments Breakdown ({{ op.tasks_breakdown.total }} dispatched)
+                    </h4>
+                    <div style="display:flex;gap:12px;font-size:12px;margin-bottom:8px;">
+                      <span style="color:#059669;font-weight:600;">✔ {{ op.tasks_breakdown.accepted }} Accepted</span>
+                      <span style="color:#D97706;font-weight:600;">▲ {{ op.tasks_breakdown.rejected }} Rejected</span>
+                      <span style="color:#DC2626;font-weight:600;">⚠ {{ op.tasks_breakdown.expired }} Expired</span>
+                      <span style="color:#64748B;font-weight:600;">⏳ {{ op.tasks_breakdown.pending }} Pending</span>
+                    </div>
+
+                    {% if op.task_list %}
+                    <div style="max-height:160px;overflow-y:auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:var(--rg-r-sm);padding:6px 10px;">
+                      {% for t in op.task_list %}
+                      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #F1F5F9;font-size:12px;">
+                        <div>
+                          <strong>{{ t.volunteer.full_name }}</strong>
+                          <span style="color:var(--muted);font-size:11px;">({{ t.volunteer.phone }})</span>
+                        </div>
+                        <div>
+                          <span class="badge {% if t.response == 'accepted' %}badge-success{% elif t.response == 'expired' %}badge-alert{% elif t.response == 'rejected' %}badge-caution{% else %}badge-muted{% endif %}" style="padding:2px 8px;font-size:10.5px;">
+                            {{ t.get_response_display }}
+                          </span>
+                        </div>
+                      </div>
+                      {% endfor %}
+                    </div>
+                    {% else %}
+                    <div style="font-size:12px;color:var(--muted);">No volunteer tasks were assigned to this disaster.</div>
+                    {% endif %}
+                  </div>
+
+                  <!-- Resources & Geo Context -->
+                  <div>
+                    <h4 style="margin:0 0 8px;font-size:13px;font-weight:700;color:var(--rg-primary);text-transform:uppercase;">
+                      Incident Context &amp; Resources
+                    </h4>
+                    <div style="font-size:12px;color:var(--rg-text-2);margin-bottom:8px;">
+                      <strong>Coordinates:</strong>
+                      {% if op.disaster.latitude and op.disaster.longitude %}
+                        {{ op.disaster.latitude|floatformat:4 }}, {{ op.disaster.longitude|floatformat:4 }}
+                      {% else %}
+                        Not specified
+                      {% endif %}
+                      <br>
+                      <strong>Reported:</strong> {{ op.created_at|date:"d M Y, H:i" }}
+                      {% if op.resolved_at %}
+                        <br><strong>Resolved:</strong> {{ op.resolved_at|date:"d M Y, H:i" }}
+                      {% endif %}
+                    </div>
+
+                    <div style="font-size:12px;font-weight:600;margin-bottom:4px;">Resources Deployed:</div>
+                    {% if op.resources %}
+                      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                        {% for r in op.resources %}
+                          <span class="pda-badge-tag" style="background:#FFFFFF;border:1px solid #BBDEFB;">
+                            {{ r.item_name }} (x{{ r.quantity }})
+                          </span>
+                        {% endfor %}
+                      </div>
+                    {% else %}
+                      <div style="font-size:11.5px;color:var(--muted);">No supplies or materials logged for this incident.</div>
+                    {% endif %}
+                  </div>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div style="padding:24px;text-align:center;color:var(--muted);">No disaster operations match the active filter criteria.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- JAVASCRIPT FOR CLEAN TAB SWITCHING & ACCORDIONS -->
+<script>
+function switchPdaTab(tabName, btn) {
+  // Update active tab buttons
+  const buttons = document.querySelectorAll('.pda-tab-btn');
+  buttons.forEach(b => b.classList.remove('is-active'));
+  if (btn) btn.classList.add('is-active');
+
+  const contentTabs = ['overview', 'hotspots', 'coordination', 'skills', 'operations'];
+  contentTabs.forEach(id => {
+    const el = document.getElementById('pda-tab-' + id);
+    if (el) el.style.display = (id === tabName) ? 'block' : 'none';
+  });
+}
+
+function togglePdaDetail(drawerId) {
+  const row = document.getElementById(drawerId);
+  if (!row) return;
+  row.style.display = (row.style.display === 'none' || row.style.display === '') ? 'table-row' : 'none';
+}
+
+function applyPdaFilters() {
+  const status = document.getElementById('pdaFilterStatus').value;
+  const type = document.getElementById('pdaFilterType').value;
+  const area = document.getElementById('pdaFilterArea').value;
+
+  const rows = document.querySelectorAll('.pda-op-row');
+  rows.forEach(row => {
+    const rStatus = row.getAttribute('data-status');
+    const rType = row.getAttribute('data-type');
+    const rArea = row.getAttribute('data-area');
+
+    const matchStatus = (status === 'all' || rStatus === status);
+    const matchType = (type === 'all' || rType === type);
+    const matchArea = (area === 'all' || rArea.toLowerCase() === area.toLowerCase());
+
+    if (matchStatus && matchType && matchArea) {
+      row.style.display = 'table-row';
+    } else {
+      row.style.display = 'none';
+      const nextSibling = row.nextElementSibling;
+      if (nextSibling && nextSibling.classList.contains('pda-detail-container')) {
+        nextSibling.style.display = 'none';
+      }
+    }
+  });
+}
+
+function resetPdaFilters() {
+  document.getElementById('pdaFilterStatus').value = 'all';
+  document.getElementById('pdaFilterType').value = 'all';
+  document.getElementById('pdaFilterArea').value = 'all';
+  applyPdaFilters();
+}
+</script>

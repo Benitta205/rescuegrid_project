@@ -1,0 +1,16 @@
+{% extends 'core/base.html' %}
+{% block title %}— Post-Disaster Analysis | RescueGrid Admin{% endblock %}
+
+{% block content %}
+<div class="wrap">
+  <!-- BREADCRUMB NAVIGATION -->
+  <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--rg-text-off);margin-bottom:var(--s4);">
+    <a href="{% url 'admin_dashboard' %}" style="color:var(--rg-primary);text-decoration:none;">Dashboard</a>
+    <span>/</span>
+    <span style="color:var(--rg-text);font-weight:600;">Post-Disaster Analysis</span>
+  </div>
+
+  <!-- EMBEDDED POST-DISASTER ANALYSIS SECTION -->
+  {% include 'core/includes/post_disaster_analysis_section.html' %}
+</div>
+{% endblock %}

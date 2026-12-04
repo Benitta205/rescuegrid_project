@@ -1,0 +1,68 @@
+{% extends 'core/base.html' %}
+{% block title %}RescueGrid — Administrator Portal{% endblock %}
+{% block content %}
+<div style="display:flex;align-items:center;justify-content:center;min-height:70vh;padding:40px 16px;">
+  <div class="card" style="width:100%;max-width:440px;">
+    <div
+      style="display:inline-flex;align-items:center;gap:8px;background:rgba(239, 68, 68, 0.1);color:#ef4444;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;margin-bottom:16px;">
+      <span style="font-size:10px;">🔒</span> RESTRICTED ACCESS
+    </div>
+
+    <h2 style="margin:0 0 6px;font-size:22px;">Administrator Portal</h2>
+    <p style="color:var(--muted);font-size:13.5px;margin-bottom:24px;">
+      Access command and oversight dashboard for operations, coordinator management, and response analytics.
+    </p>
+
+    {% if is_admin_user %}
+    <div
+      style="background:rgba(16, 185, 129, 0.08);border:1px solid rgba(16, 185, 129, 0.25);border-radius:8px;padding:14px;margin-bottom:20px;">
+      <p style="margin:0;font-size:13.5px;color:var(--text);">
+        ✔ Active session verified: <strong>{{ request.user.username }}</strong> (Administrator).
+      </p>
+    </div>
+
+    <form method="post" action="{% url 'admin_login' %}">
+      {% csrf_token %}
+      <button type="submit" id="admin-login-btn" class="btn btn-primary"
+        style="width:100%;padding:12px 18px;font-size:15px;font-weight:600;">
+        Admin Login &rarr; Admin Dashboard
+      </button>
+    </form>
+    <div style="margin-top:12px;text-align:center;">
+      <a href="{% url 'admin_dashboard' %}" class="rg-link" style="font-size:13px;">Direct Link to Dashboard</a>
+    </div>
+    {% else %}
+    {% if request.user.is_authenticated %}
+    <div
+      style="background:rgba(239, 68, 68, 0.08);border:1px solid rgba(239, 68, 68, 0.25);border-radius:8px;padding:12px;margin-bottom:18px;">
+      <p style="margin:0;font-size:13px;color:var(--text);">
+        ⚠ Currently signed in as <strong>{{ request.user.username }}</strong> ({{ request.user.role }}). Administrative
+        credentials are required to continue.
+      </p>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'admin_login' %}">
+      {% csrf_token %}
+      <div class="field">
+        <label for="id_admin_username">Admin Username</label>
+        <input type="text" id="id_admin_username" name="username" placeholder="Admin username " required autofocus>
+      </div>
+      <div class="field">
+        <label for="id_admin_password">Password</label>
+        <input type="password" id="id_admin_password" name="password" placeholder="••••••••" required>
+      </div>
+      <button type="submit" id="admin-login-btn" class="btn btn-primary"
+        style="width:100%;padding:12px 18px;font-size:15px;font-weight:600;">
+        Admin Login
+      </button>
+    </form>
+    {% endif %}
+
+    <div
+      style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+      <a href="{% url 'home' %}" style="font-size:12.5px;color:var(--muted);text-decoration:none;">Return Home</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

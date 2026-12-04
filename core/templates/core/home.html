@@ -1,0 +1,146 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block title %}RescueGrid | Coordinated disaster response{% endblock %}
+
+{% block content %}
+<!-- HERO CAROUSEL-->
+<section class="rg-hero" id="hero" aria-roledescription="carousel" aria-label="Rescue operations">
+  {% comment %}Each slide: replace alt text to match your photo{% endcomment %}
+  <figure class="rg-slide is-active"><img src="{% static 'core/images/home-about.png' %}"
+      alt="Rescue team in a boat on a flooded street"></figure>
+  <figure class="rg-slide"><img src="{% static 'core/images/carousel-2.png' %}"
+      alt="Volunteers carrying relief supplies" loading="lazy"></figure>
+  <figure class="rg-slide"><img src="{% static 'core/images/carousel-3.png' %}"
+      alt="Medical aid being given at a relief camp" loading="lazy"></figure>
+  <figure class="rg-slide"><img src="{% static 'core/images/carousel-4.png' %}" alt="Fire and rescue personnel at work"
+      loading="lazy"></figure>
+  <figure class="rg-slide"><img src="{% static 'core/images/carousel-1.png' %}" alt="Aerial view of a flood-hit town"
+      loading="lazy"></figure>
+
+  <div class="rg-wrap rg-hero-copy">
+    <h1>The right volunteer,<br>at the right place, faster.</h1>
+    <p class="rg-subtitle">RescueGrid matches volunteer skills to what each emergency needs and lets coordinators
+      allocate help in a few clicks.</p>
+    <div class="rg-actions">
+      <a class="rg-btn rg-btn--primary" href="{% url 'volunteer_register' %}">Join as a volunteer</a>
+      <a class="rg-btn rg-btn--ghost" href="#field-operations">See field operations</a>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="rg-section">
+  <div class="rg-wrap">
+    <h2>How RescueGrid works</h2>
+    <p class="rg-subtitle" style="margin-bottom:var(--s6)">Manpower is the first thing a disaster runs short of. We make
+      sure none of it goes unused.</p>
+    <div class="rg-grid rg-grid--3">
+      <article class="rg-card">
+        <h3>Volunteers register their skills</h3>
+        <p>First aid, boat handling, driving, cooking. Each skill goes on the volunteer's profile.</p>
+        <span class="rg-badge rg-badge--safe"><span aria-hidden="true">✔</span> Available</span>
+      </article>
+      <article class="rg-card">
+        <h3>Requests come in from the field</h3>
+        <p>Every request carries a severity so coordinators see what needs attention first.</p>
+        <span class="rg-badge rg-badge--critical"><span aria-hidden="true">⚠</span> Critical</span>
+      </article>
+      <article class="rg-card">
+        <h3>Allocation happens automatically</h3>
+        <p>Skills are matched to needs and coordinators confirm or adjust each assignment.</p>
+        <span class="rg-badge rg-badge--caution"><span aria-hidden="true">▲</span> Awaiting coordinator</span>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- FIELD OPERATIONS: static/images/field-1.jpg ... field-6.jpg -->
+<section class="rg-section rg-section--deep" id="field-operations">
+  <div class="rg-wrap">
+    <h2>Field operations</h2>
+    <p class="rg-subtitle" style="margin-bottom:var(--s6)">What coordinated response looks like on the ground.</p>
+    <div class="rg-grid rg-grid--3">
+      <figure class="rg-card rg-card--flush rg-photo">
+        <div style="overflow:hidden"><img src="{% static 'core/images/fieldops1.jpg' %}" alt="Flood rescue by boat"
+            loading="lazy"></div>
+      </figure>
+      <figure class="rg-card rg-card--flush rg-photo">
+        <div style="overflow:hidden"><img src="{% static 'core/images/field1.png' %}"
+            alt="Volunteers sorting relief kits" loading="lazy"></div>
+      </figure>
+      <figure class="rg-card rg-card--flush rg-photo">
+        <div style="overflow:hidden"><img src="{% static 'core/images/fieldops3.jpg' %}" alt="Medical aid at a camp"
+            loading="lazy"></div>
+      </figure>
+      <figure class="rg-card rg-card--flush rg-photo">
+        <div style="overflow:hidden"><img src="{% static 'core/images/about.jpg' %}" alt="Families at a relief camp"
+            loading="lazy"></div>
+      </figure>
+      <figure class="rg-card rg-card--flush rg-photo">
+        <div style="overflow:hidden"><img src="{% static 'core/images/field2.png' %}"
+            alt="Disaster response force on duty" loading="lazy"></div>
+      </figure>
+      <figure class="rg-card rg-card--flush rg-photo">
+        <div style="overflow:hidden"><img src="{% static 'core/images/field3.png' %}" alt="Fire service crew at work"
+            loading="lazy"></div>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT: static/images/about.jpg -->
+<section class="rg-section" id="about">
+  <div class="rg-wrap rg-split">
+    <div>
+      <h2>Built for coordinators, powered by volunteers</h2>
+      <p>Many conventional disaster management platforms stop at data
+        collection, logging requests and incidents without the operational tools needed to turn willing volunteers into
+        organized, field-ready teams.
+        This creates critical bottlenecks when fast, coordinated action matters most.</p>
+      <p>RescueGrid bridges that gap by introducing a dedicated coordinator module. By integrating smart skill matching
+        with automated volunteer allocation, the platform rapidly aligns local capabilities with urgent community needs,
+        ensuring relief reaches affected areas without delay.
+      </p>
+      <a class="rg-btn rg-btn--secondary" href="{% url 'volunteer_register' %}">Get started</a>
+    </div>
+    <img class="rg-about-img" src="{% static 'core/images/home-about.png' %}"
+      alt="Volunteers and coordinators planning a response together" loading="lazy">
+  </div>
+</section>
+
+<!-- CTA BANNER -->
+<section class="rg-section" style="padding-top:0">
+  <div class="rg-wrap">
+    <div class="rg-banner" style="--banner:url('{% static 'images/banner.jpg' %}')">
+      <h2>Ready when the next call comes in</h2>
+      <p>Register now so your skills are on the grid before you are needed.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+        <a class="rg-btn rg-btn--primary" href="{% url 'volunteer_register' %}">Register</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var slides = [].slice.call(document.querySelectorAll('.rg-slide')),
+      hero = document.getElementById('hero'),
+      i = 0, timer, reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function go(n) {
+      i = (n + slides.length) % slides.length;
+      slides.forEach(function (s, k) { s.classList.toggle('is-active', k === i) });
+    }
+    function start() { if (!reduce) { stop(); timer = setInterval(function () { go(i + 1) }, 5000) } }
+    function stop() { clearInterval(timer) }
+    if (hero) {
+      hero.addEventListener('mouseenter', stop);
+      hero.addEventListener('mouseleave', start);
+      hero.addEventListener('focusin', stop);
+      hero.addEventListener('focusout', start);
+    }
+    go(0); start();
+  })();
+</script>
+{% endblock %}

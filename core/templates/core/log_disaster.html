@@ -1,0 +1,253 @@
+{% extends 'core/base.html' %}
+{% block title %}— Log Disaster{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">{% endblock %}
+{% block content %}
+<div class="wrap" style="max-width:1150px;">
+  <div style="display:grid;grid-template-columns:1.05fr 1.15fr;gap:28px;align-items:start;">
+    <div>
+      <div class="section-title">New incident report</div>
+      <h1 style="margin:0 0 16px;font-size:24px;">Log a Disaster Incident</h1>
+      <p style="color:var(--muted);font-size:13.5px;margin-bottom:20px;">
+        Define the incident epicenter, severity, and auto-dispatch radius. Volunteers within the perimeter will be automatically prioritized.
+      </p>
+
+      <form method="post" id="disasterForm">
+        {% csrf_token %}
+        <div class="field"><label>Disaster type</label>{{ form.disaster_type }}</div>
+        <div class="field"><label>Severity</label>{{ form.severity }}</div>
+        <div class="field"><label>Description / Situation Overview</label>{{ form.description }}</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+          <div class="field"><label>Volunteers required</label>{{ form.required_volunteers }}</div>
+          <div class="field">
+            <label>Max dispatch radius (km) <span style="color:var(--primary);font-size:11px;">(Live on map)</span></label>
+            {{ form.max_distance_km }}
+          </div>
+        </div>
+
+        <label>Required skills <span style="color:var(--muted);font-weight:400;">(leave blank to match any skill)</span></label>
+        <div style="margin-bottom:16px;">
+          {% for cb in form.required_skills %}<label class="chip">{{ cb.tag }} {{ cb.choice_label }}</label>{% endfor %}
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin:-6px 0 16px;">
+          Volunteers will be auto-assigned by nearest, skill-matched match first. If not enough are found,
+          the system relaxes distance before skill to fill the required count.
+        </p>
+
+        {{ form.latitude }}{{ form.longitude }}
+        <button type="submit" class="btn btn-alert" style="width:100%;padding:10px 18px;font-size:14px;font-weight:600;">
+          🚨 Submit Report &amp; Auto-Dispatch Volunteers
+        </button>
+      </form>
+    </div>
+
+    <!-- Interactive Tactical Map Card -->
+    <div class="card" style="padding:20px;display:flex;flex-direction:column;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+        <div class="section-title" style="margin:0;">Disaster Epicenter &amp; Dispatch Radius</div>
+        <button type="button" id="btnLocate" class="btn btn-outline" style="padding:4px 10px;font-size:12px;display:inline-flex;align-items:center;gap:4px;">
+          📍 GPS Epicenter
+        </button>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">
+        Click or drag the red emergency marker to pinpoint the incident epicenter. The circle visualizes the response search perimeter in real-time.
+      </p>
+
+      <!-- Search bar -->
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <input type="text" id="mapSearchInput" placeholder="Search disaster location (e.g., Meppadi, Wayanad, Kuttanad)..." style="flex:1;padding:6px 10px;font-size:12.5px;border:1px solid var(--border);border-radius:6px;outline:none;">
+        <button type="button" id="btnMapSearch" class="btn btn-primary" style="padding:6px 12px;font-size:12px;">Find</button>
+      </div>
+
+      <!-- Quick Disaster Hotspots -->
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px;">
+        <span style="font-size:11px;color:var(--muted);align-self:center;">Hotspot presets:</span>
+        <button type="button" class="rg-quick-chip" data-lat="11.5512" data-lng="76.1264">Meppadi (Wayanad)</button>
+        <button type="button" class="rg-quick-chip" data-lat="10.0889" data-lng="77.0595">Munnar (Idukki)</button>
+        <button type="button" class="rg-quick-chip" data-lat="10.1076" data-lng="76.3516">Aluva (Periyar)</button>
+        <button type="button" class="rg-quick-chip" data-lat="9.4265" data-lng="76.4716">Kuttanad (Alappuzha)</button>
+        <button type="button" class="rg-quick-chip" data-lat="10.3070" data-lng="76.3330">Chalakudy</button>
+        <button type="button" class="rg-quick-chip" data-lat="11.2770" data-lng="76.2260">Nilambur</button>
+      </div>
+
+      <!-- High-Area Map Canvas (520px) -->
+      <div id="map" style="height:520px;border-radius:8px;border:1px solid var(--border);position:relative;"></div>
+
+      <!-- Incident Place Name & Radius Readout Badge -->
+      <div style="margin-top:12px;padding:12px 14px;background:#FEF2F2;border-radius:6px;border:1px solid #FECACA;display:flex;flex-direction:column;gap:6px;">
+        <div style="font-size:13px;font-weight:700;color:#991B1B;" id="placeNameReadout">
+          ⚠️ Epicenter: <span style="font-weight:400;color:#B91C1C;">Click on map or choose a hotspot</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div class="badge badge-alert" id="coordReadout" style="font-size:11px;">
+            Latitude: — · Longitude: —
+          </div>
+          <div class="badge badge-primary" id="radiusReadout" style="font-size:11px;">
+            Search Radius: 10 km
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/static/core/js/rescuegrid_maps.js?v=5.0"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const defaultLat = 10.5276;
+    const defaultLng = 76.2144;
+    const latInput = document.getElementById('id_latitude');
+    const lngInput = document.getElementById('id_longitude');
+    const radiusInput = document.getElementById('id_max_distance_km');
+    const coordReadout = document.getElementById('coordReadout');
+    const placeReadout = document.getElementById('placeNameReadout');
+    const radiusReadout = document.getElementById('radiusReadout');
+    const severitySelect = document.getElementById('id_severity');
+
+    let initialLat = latInput.value ? parseFloat(latInput.value) : defaultLat;
+    let initialLng = lngInput.value ? parseFloat(lngInput.value) : defaultLng;
+
+    const map = RescueGridMap.initMap('map', {
+      center: [initialLat, initialLng],
+      zoom: latInput.value ? 12 : 8
+    });
+
+    let marker = null;
+    let radiusCircle = null;
+
+    function getSelectedSeverity() {
+      return severitySelect ? severitySelect.value : 'medium';
+    }
+
+    function updateRadiusCircle(lat, lng) {
+      const radiusKm = parseFloat(radiusInput.value) || 10;
+      radiusReadout.innerText = `Search Radius: ${radiusKm} km (${(radiusKm * 1000).toLocaleString()} m)`;
+
+      if (!radiusCircle) {
+        radiusCircle = L.circle([lat, lng], {
+          radius: radiusKm * 1000,
+          color: '#DC2626',
+          weight: 2,
+          opacity: 0.85,
+          fillColor: '#EF4444',
+          fillOpacity: 0.15,
+          dashArray: '6, 6'
+        }).addTo(map);
+      } else {
+        radiusCircle.setLatLng([lat, lng]);
+        radiusCircle.setRadius(radiusKm * 1000);
+      }
+    }
+
+    function setLocation(lat, lng, zoom = null) {
+      latInput.value = lat.toFixed(6);
+      lngInput.value = lng.toFixed(6);
+      coordReadout.innerText = `Latitude: ${lat.toFixed(5)} · Longitude: ${lng.toFixed(5)}`;
+
+      if (!marker) {
+        marker = L.marker([lat, lng], {
+          draggable: true,
+          icon: RescueGridMap.createPinIcon('disaster', { severity: getSelectedSeverity() })
+        }).addTo(map);
+
+        marker.on('dragend', function(e) {
+          const pos = e.target.getLatLng();
+          setLocation(pos.lat, pos.lng);
+        });
+      } else {
+        marker.setLatLng([lat, lng]);
+        marker.setIcon(RescueGridMap.createPinIcon('disaster', { severity: getSelectedSeverity() }));
+      }
+
+      updateRadiusCircle(lat, lng);
+
+      if (zoom) {
+        map.flyTo([lat, lng], zoom, { duration: 1.2 });
+      }
+
+      placeReadout.innerHTML = `⚠️ Epicenter: <span style="color:#B91C1C;font-weight:600;">Resolving place name...</span>`;
+      RescueGridMap.reverseGeocode(lat, lng, function(name) {
+        placeReadout.innerHTML = `⚠️ Epicenter: <strong style="color:#991B1B;">${name}</strong>`;
+        marker.bindPopup(`<b>Incident Epicenter</b><br><span>${name}</span><br><span style="font-size:11px;color:#6B7280;">${lat.toFixed(4)}, ${lng.toFixed(4)}</span>`).openPopup();
+      });
+    }
+
+    if (latInput.value && lngInput.value) {
+      setLocation(initialLat, initialLng, 12);
+    }
+
+    map.on('click', function(e) {
+      setLocation(e.latlng.lat, e.latlng.lng);
+    });
+
+    // Dynamic radius update on input change
+    if (radiusInput) {
+      radiusInput.addEventListener('input', function() {
+        if (latInput.value && lngInput.value) {
+          updateRadiusCircle(parseFloat(latInput.value), parseFloat(lngInput.value));
+        }
+      });
+    }
+
+    // Dynamic icon update on severity change
+    if (severitySelect) {
+      severitySelect.addEventListener('change', function() {
+        if (marker) {
+          marker.setIcon(RescueGridMap.createPinIcon('disaster', { severity: getSelectedSeverity() }));
+        }
+      });
+    }
+
+    // Search bar functionality
+    function performSearch() {
+      const q = document.getElementById('mapSearchInput').value;
+      if (!q.trim()) return;
+      RescueGridMap.forwardGeocode(q, function(result) {
+        if (result) {
+          setLocation(result.lat, result.lng, 13);
+        } else {
+          alert('Location not found in Kerala. Try searching for a major town, panchayat, or district.');
+        }
+      });
+    }
+    document.getElementById('btnMapSearch').addEventListener('click', performSearch);
+    document.getElementById('mapSearchInput').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        performSearch();
+      }
+    });
+
+    // Quick jump chips
+    document.querySelectorAll('.rg-quick-chip').forEach(chip => {
+      chip.addEventListener('click', function() {
+        const lat = parseFloat(this.getAttribute('data-lat'));
+        const lng = parseFloat(this.getAttribute('data-lng'));
+        setLocation(lat, lng, 12);
+      });
+    });
+
+    // GPS Locate Me
+    document.getElementById('btnLocate').addEventListener('click', function() {
+      if (!navigator.geolocation) {
+        alert('Geolocation is not supported by your browser.');
+        return;
+      }
+      const btn = this;
+      btn.innerText = 'Locating...';
+      navigator.geolocation.getCurrentPosition(
+        function(position) {
+          btn.innerText = '📍 GPS Epicenter';
+          setLocation(position.coords.latitude, position.coords.longitude, 14);
+        },
+        function(error) {
+          btn.innerText = '📍 GPS Epicenter';
+          alert('Could not retrieve GPS coordinates: ' + error.message);
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends 'core/base.html' %}
+{% block title %}— Manage Volunteers{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="section-title">All volunteers</div>
+  <div class="table-wrap">
+    <div class="row head" style="grid-template-columns:1.1fr 1.3fr 0.9fr 0.9fr 0.9fr;">
+      <span>Name</span><span>Skills</span><span>Verified</span><span>Status</span><span></span>
+    </div>
+    {% for v in volunteers %}
+    <div class="row" style="grid-template-columns:1.1fr 1.3fr 0.9fr 0.9fr 0.9fr;">
+      <span>{{ v.full_name }}</span>
+      <span>{% for s in v.skills.all %}<span class="badge badge-muted">{{ s.name }}</span> {% endfor %}</span>
+      <span class="badge {% if v.is_verified %}badge-primary{% else %}badge-muted{% endif %}">{% if v.is_verified %}Verified{% else %}Unverified{% endif %}</span>
+      <span class="badge {% if v.user.is_active %}badge-primary{% else %}badge-alert{% endif %}">{% if v.user.is_active %}Active{% else %}Deactivated{% endif %}</span>
+      <form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        <button type="submit" name="toggle_id" value="{{ v.id }}" class="btn btn-outline" style="padding:5px 12px;font-size:11px;">
+          {% if v.user.is_active %}Deactivate{% else %}Reactivate{% endif %}
+        </button>
+      </form>
+    </div>
+    {% empty %}<div class="row" style="color:var(--muted);">No volunteers yet.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,368 @@
+{% extends 'core/base.html' %}
+{% block title %}— Incident{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+{% endblock %}
+{% block content %}
+<div class="wrap">
+
+  <div style="margin-bottom:16px;">
+    <a href="{% url 'coordinator_dashboard' %}" class="rg-link" style="font-size:13px;display:inline-flex;align-items:center;gap:4px;">
+      ← Back to Coordinator Dashboard
+    </a>
+  </div>
+
+  <div class="card" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;flex-wrap:wrap;gap:16px;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;">
+        <h2 style="margin:0;font-size:20px;">{{ disaster.get_disaster_type_display }} — {{ disaster.description|truncatechars:40 }}</h2>
+        <span class="badge {% if disaster.status == 'active' %}badge-primary{% else %}badge-success{% endif %}">
+          {% if disaster.status == 'active' %}● ACTIVE{% else %}✔ RESOLVED{% endif %}
+        </span>
+      </div>
+      <p style="font-size:12.5px;color:var(--muted);margin:0;">
+        Reported: {{ disaster.created_at|date:"d M Y, H:i" }} · Max distance: {{ disaster.max_distance_km }} km · Logged by: <strong>{{ disaster.coordinator.full_name }}</strong>
+        {% if disaster.resolved_at %} · Resolved: <strong>{{ disaster.resolved_at|date:"d M Y, H:i" }}</strong>{% endif %}
+      </p>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="badge {% if disaster.severity == 'high' %}badge-alert{% else %}badge-muted{% endif %}">{{ disaster.get_severity_display|upper }} SEVERITY</span>
+      {% if disaster.status == 'active' and is_coordinator_owner %}
+      <form method="post" action="{% url 'resolve_disaster' disaster.id %}" onsubmit="return confirm('Are you sure this disaster has concluded? Marking it as resolved will end active dispatch and release pending volunteers.');" style="margin:0;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'incident_detail' disaster.id %}">
+        <button type="submit" class="btn btn-success" style="padding:7px 16px;font-size:13px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+          ✔ Mark as Resolved
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if disaster.status == 'resolved' %}
+  <div class="card" style="border-left:4px solid #10B981;background:#F0FDF4;margin-bottom:24px;padding:16px 20px;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span style="font-size:22px;">✅</span>
+      <div>
+        <h4 style="margin:0 0 2px;color:#065F46;font-size:15px;font-weight:700;">Incident Concluded and Resolved</h4>
+        <p style="margin:0;font-size:13px;color:#047857;">
+          This incident was marked as resolved by <strong>{{ disaster.coordinator.full_name }}</strong> on {{ disaster.resolved_at|date:"d M Y, H:i" }}. Active dispatches and pending volunteer requests have been completed.
+        </p>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="section-title">Automatic dispatch progress</div>
+  <div class="card" style="margin-bottom:30px;{% if disaster.status == 'resolved' %}border-left:4px solid #10B981;{% elif is_fully_staffed %}border-left:4px solid var(--primary);{% else %}border-left:4px solid var(--alert);{% endif %}">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h3 style="margin:0 0 4px;font-size:16px;">
+          {% if disaster.status == 'resolved' %}
+            Incident Resolved — {{ accepted_count }} / {{ disaster.required_volunteers }} volunteer(s) deployed
+          {% else %}
+            {{ accepted_count }} / {{ disaster.required_volunteers }} volunteers confirmed
+          {% endif %}
+        </h3>
+        <p style="font-size:12.5px;color:var(--muted);margin:0;">
+          {% if disaster.status == 'resolved' %}
+            Operations for this incident are concluded.
+          {% elif is_fully_staffed %}
+            Required count reached — remaining pending offers were automatically cancelled.
+          {% else %}
+            Coordinator does not need to assign manually — the system auto-fills as volunteers accept, reject, or time out.
+          {% endif %}
+        </p>
+      </div>
+      <span class="badge {% if disaster.status == 'resolved' %}badge-success{% elif is_fully_staffed %}badge-primary{% else %}badge-alert{% endif %}">
+        {% if disaster.status == 'resolved' %}OPERATION CLOSED{% elif is_fully_staffed %}FULLY STAFFED{% else %}FILLING{% endif %}
+      </span>
+    </div>
+    {% if disaster.required_skills.all %}
+    <p style="font-size:12px;color:var(--muted);margin:12px 0 0;">
+      Required skills: {% for s in disaster.required_skills.all %}<span class="badge badge-muted">{{ s.name }}</span> {% empty %}Any{% endfor %}
+    </p>
+    {% endif %}
+  </div>
+
+  <!-- Tactical Operations & Dispatch Map -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+    <div class="section-title" style="margin:0;">Tactical Operations &amp; Dispatch Map</div>
+    <div style="display:flex;gap:12px;align-items:center;font-size:12px;color:var(--muted);flex-wrap:wrap;">
+      <span style="display:inline-flex;align-items:center;gap:4px;"><span style="color:#DC2626;font-size:14px;">⚠️</span> Epicenter &amp; Perimeter</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;"><span style="color:#059669;font-size:14px;">👷</span> Deployed Volunteers</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;"><span style="color:#D97706;font-size:14px;">⏳</span> Pending Response</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;"><span style="color:#0284C7;font-size:14px;">👤</span> Candidates in Range</span>
+    </div>
+  </div>
+
+  <div class="card" style="padding:18px;margin-bottom:30px;">
+    <div id="incidentMap" style="height:480px;border-radius:8px;border:1px solid var(--border);position:relative;"></div>
+    <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:12.5px;">
+      <div id="incidentPlaceName" style="color:var(--text);font-weight:600;">
+        📍 Epicenter: Resolving place name...
+      </div>
+      <div id="incidentMapStats" class="badge badge-muted" style="font-size:11.5px;">
+        Loading map assets...
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Active task monitoring</div>
+  <div class="table-wrap" style="margin-bottom:30px;">
+    <div class="row head" style="grid-template-columns:1.2fr 1fr 0.8fr 0.8fr;">
+      <span>Volunteer</span><span>Assigned</span><span>Response</span><span>Notification</span>
+    </div>
+    {% for t in tasks %}
+    <div class="row" style="grid-template-columns:1.2fr 1fr 0.8fr 0.8fr;">
+      <span>{{ t.volunteer.full_name }}</span>
+      <span>{{ t.assigned_at|date:"d M, H:i" }}</span>
+      <span class="badge {% if t.response == 'accepted' %}badge-primary{% elif t.response == 'rejected' or t.response == 'expired' %}badge-alert{% else %}badge-muted{% endif %}">{{ t.get_response_display }}</span>
+      <span class="badge badge-muted">📱 {{ t.notified_via }}</span>
+    </div>
+    {% empty %}
+    <div class="row" style="color:var(--muted);">No volunteers assigned yet — waiting for a match.</div>
+    {% endfor %}
+  </div>
+
+  <details class="card" style="margin-bottom:20px;">
+    <summary class="section-title" style="cursor:pointer;display:inline;">Manual override — assign someone specific</summary>
+    {% if disaster.status == 'resolved' %}
+      <p style="font-size:13px;color:var(--muted);margin:12px 0 4px;">This incident has been marked as resolved. New volunteer assignments cannot be made.</p>
+    {% else %}
+      <p style="font-size:12px;color:var(--muted);margin:10px 0 14px;">Use this only if the automatic match isn't right for this situation.</p>
+      <form method="get" style="display:flex;gap:14px;align-items:end;margin-bottom:14px;">
+        <div class="field" style="margin-bottom:0;flex:0 0 220px;">
+          <label>Filter by skill</label>
+          <select name="skill" onchange="this.form.submit()">
+            <option value="">All skills</option>
+            {% for s in skills %}<option value="{{ s.name }}" {% if request.GET.skill == s.name %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+          </select>
+        </div>
+      </form>
+      <div class="table-wrap">
+        <div class="row head" style="grid-template-columns:1.2fr 1.1fr 0.9fr 100px;">
+          <span>Name</span><span>Skills</span><span>Phone</span><span></span>
+        </div>
+        {% for v in volunteers %}
+        <div class="row" style="grid-template-columns:1.2fr 1.1fr 0.9fr 100px;">
+          <span>{{ v.full_name }}</span>
+          <span>{% for s in v.skills.all %}<span class="badge badge-muted">{{ s.name }}</span> {% endfor %}</span>
+          <span style="font-family:'JetBrains Mono',monospace;">{{ v.phone }}</span>
+          <form method="post"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+            <button type="submit" name="assign_volunteer" value="{{ v.id }}" class="btn btn-outline" style="padding:6px 14px;font-size:11.5px;">Assign</button>
+          </form>
+        </div>
+        {% empty %}
+        <div class="row" style="color:var(--muted);">No matching available volunteers.</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </details>
+
+  <details class="card">
+    <summary class="section-title" style="cursor:pointer;display:inline;">Manage resources (optional)</summary>
+    {% if disaster.status == 'resolved' %}
+      <p style="font-size:13px;color:var(--muted);margin:12px 0 4px;">This incident is resolved. Logged resources are archived below.</p>
+    {% else %}
+      <form method="post" style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;margin-top:16px;">
+        {% csrf_token %}
+        <div class="field" style="margin:0;">{{ resource_form.item_name }}</div>
+        <div class="field" style="margin:0;">{{ resource_form.quantity }}</div>
+        <button type="submit" name="log_resource" class="btn btn-outline">Log entry</button>
+      </form>
+    {% endif %}
+    {% for r in disaster.resources.all %}
+      <div style="font-size:13px;color:var(--muted);margin-top:8px;">{{ r.item_name }} × {{ r.quantity }}</div>
+    {% empty %}
+      <div style="font-size:12.5px;color:var(--muted);margin-top:8px;">No resources logged yet.</div>
+    {% endfor %}
+  </details>
+
+</div>
+
+<script id="mapData" type="application/json">
+{
+  "csrf_token": "{{ csrf_token }}",
+  "can_assign": {% if disaster.status == 'active' %}true{% else %}false{% endif %},
+  "disaster": {
+    "lat": {{ disaster.latitude|default:"null" }},
+    "lng": {{ disaster.longitude|default:"null" }},
+    "type": "{{ disaster.get_disaster_type_display|escapejs }}",
+    "severity": "{{ disaster.severity|escapejs }}",
+    "status": "{{ disaster.status|escapejs }}",
+    "description": "{{ disaster.description|truncatechars:60|escapejs }}",
+    "radius_km": {{ disaster.max_distance_km|default:10 }}
+  },
+  "tasks": [
+    {% for t in tasks %}
+      {% if t.volunteer.latitude and t.volunteer.longitude %}
+      {
+        "id": {{ t.id }},
+        "name": "{{ t.volunteer.full_name|escapejs }}",
+        "phone": "{{ t.volunteer.phone|escapejs }}",
+        "lat": {{ t.volunteer.latitude }},
+        "lng": {{ t.volunteer.longitude }},
+        "response": "{{ t.response|escapejs }}",
+        "response_display": "{{ t.get_response_display|escapejs }}"
+      }{% if not forloop.last %},{% endif %}
+      {% endif %}
+    {% endfor %}
+  ],
+  "candidates": [
+    {% for v in volunteers %}
+      {% if v.latitude and v.longitude %}
+      {
+        "id": {{ v.id }},
+        "name": "{{ v.full_name|escapejs }}",
+        "phone": "{{ v.phone|escapejs }}",
+        "lat": {{ v.latitude }},
+        "lng": {{ v.longitude }},
+        "skills": "{% for s in v.skills.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}"
+      }{% if not forloop.last %},{% endif %}
+      {% endif %}
+    {% endfor %}
+  ]
+}
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="/static/core/js/rescuegrid_maps.js?v=5.0"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const rawData = document.getElementById('mapData').textContent;
+    let data;
+    try {
+      data = JSON.parse(rawData);
+    } catch(e) {
+      console.error('Invalid map data JSON', e);
+      return;
+    }
+
+    const disaster = data.disaster;
+    const tasks = data.tasks || [];
+    const candidates = data.candidates || [];
+    const csrfToken = data.csrf_token;
+    const canAssign = data.can_assign;
+
+    const defaultLat = disaster.lat || 10.5276;
+    const defaultLng = disaster.lng || 76.2144;
+
+    const map = RescueGridMap.initMap('incidentMap', {
+      center: [defaultLat, defaultLng],
+      zoom: disaster.lat ? 12 : 8
+    });
+
+    const bounds = L.latLngBounds();
+
+    // Haversine distance helper
+    function calcDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return (R * c).toFixed(1);
+    }
+
+    // 1. Plot Disaster Epicenter & Perimeter Circle
+    if (disaster.lat && disaster.lng) {
+      bounds.extend([disaster.lat, disaster.lng]);
+
+      const pinType = disaster.status === 'resolved' ? 'resolved' : 'disaster';
+      const epicenterMarker = L.marker([disaster.lat, disaster.lng], {
+        icon: RescueGridMap.createPinIcon(pinType, { severity: disaster.severity })
+      }).addTo(map);
+
+      // Search perimeter circle
+      const radiusKm = disaster.radius_km || 10;
+      L.circle([disaster.lat, disaster.lng], {
+        radius: radiusKm * 1000,
+        color: disaster.status === 'resolved' ? '#10B981' : '#DC2626',
+        weight: 2,
+        opacity: 0.8,
+        fillColor: disaster.status === 'resolved' ? '#34D399' : '#EF4444',
+        fillOpacity: 0.12,
+        dashArray: '5, 5'
+      }).addTo(map);
+
+      RescueGridMap.reverseGeocode(disaster.lat, disaster.lng, function(name) {
+        document.getElementById('incidentPlaceName').innerHTML = `📍 Epicenter: <strong>${name}</strong>`;
+        epicenterMarker.bindPopup(`
+          <div style="min-width:180px;">
+            <div style="font-weight:700;color:#DC2626;font-size:14px;margin-bottom:4px;">⚠️ ${disaster.type}</div>
+            <div style="font-size:12.5px;margin-bottom:6px;">${name}</div>
+            <div style="font-size:11px;color:#6B7280;margin-bottom:6px;">${disaster.description}</div>
+            <div class="badge badge-primary" style="font-size:10px;">Perimeter: ${radiusKm} km</div>
+          </div>
+        `).openPopup();
+      });
+    }
+
+    // 2. Plot Assigned / Deployed Volunteers
+    let acceptedCount = 0;
+    tasks.forEach(t => {
+      bounds.extend([t.lat, t.lng]);
+      if (t.response === 'accepted') acceptedCount++;
+
+      const pinType = t.response === 'accepted' ? 'volunteer_accepted' : (t.response === 'pending' ? 'volunteer_pending' : 'volunteer_available');
+      const dist = (disaster.lat && disaster.lng) ? calcDistanceKm(disaster.lat, disaster.lng, t.lat, t.lng) : null;
+
+      const marker = L.marker([t.lat, t.lng], {
+        icon: RescueGridMap.createPinIcon(pinType)
+      }).addTo(map);
+
+      marker.bindPopup(`
+        <div style="min-width:170px;">
+          <div style="font-weight:700;font-size:13px;margin-bottom:2px;">👷 ${t.name}</div>
+          <div style="font-size:11px;color:#6B7280;margin-bottom:4px;">📱 ${t.phone}</div>
+          <div style="font-size:11.5px;margin-bottom:4px;">Status: <b>${t.response_display}</b></div>
+          ${dist ? `<div style="font-size:11px;color:#0284C7;font-weight:600;">Distance: ${dist} km from epicenter</div>` : ''}
+        </div>
+      `);
+    });
+
+    // 3. Plot Candidate Volunteers (with 1-click Spatial Assign)
+    candidates.forEach(c => {
+      bounds.extend([c.lat, c.lng]);
+      const dist = (disaster.lat && disaster.lng) ? calcDistanceKm(disaster.lat, disaster.lng, c.lat, c.lng) : null;
+
+      const marker = L.marker([c.lat, c.lng], {
+        icon: RescueGridMap.createPinIcon('candidate')
+      }).addTo(map);
+
+      let assignBtnHtml = '';
+      if (canAssign) {
+        assignBtnHtml = `
+          <form method="post" style="margin-top:8px;">
+            <input type="hidden" name="csrfmiddlewaretoken" value="${csrfToken}">
+            <button type="submit" name="assign_volunteer" value="${c.id}" class="btn btn-primary" style="width:100%;padding:4px 8px;font-size:11px;">
+              ⚡ Assign to Incident
+            </button>
+          </form>
+        `;
+      }
+
+      marker.bindPopup(`
+        <div style="min-width:180px;">
+          <div style="font-weight:700;font-size:13px;margin-bottom:2px;">👤 ${c.name} (Available)</div>
+          <div style="font-size:11px;color:#6B7280;margin-bottom:4px;">Skills: ${c.skills || 'General'}</div>
+          ${dist ? `<div style="font-size:11px;color:#0284C7;font-weight:600;margin-bottom:4px;">Distance: ${dist} km</div>` : ''}
+          ${assignBtnHtml}
+        </div>
+      `);
+    });
+
+    // Update map status badge
+    document.getElementById('incidentMapStats').innerText =
+      `${tasks.length} Assigned (${acceptedCount} deployed) · ${candidates.length} candidate(s) in zone`;
+
+    // Fit map bounds
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 14 });
+    }
+  });
+</script>
+{% endblock %}
